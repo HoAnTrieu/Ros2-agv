@@ -1,0 +1,13 @@
+### Cấu hình Tham số Động học Mecanum AGV (Nạp từ Profile: san_moi) ###
+mecanum_base_node:
+  ros__parameters:
+    # Mặt sàn áp dụng: san_moi
+    # Chế độ: Cấu hình thủ công chuẩn xác từ thực nghiệm Lab
+    linear_correction_factor: 1.022
+    strafe_correction_factor: 1.180
+    angular_correction_factor: 1.150
+    deadband_trans: 14.0
+    deadband_strafe: 28.0
+    deadband_rot: 26.0
+    max_pwm: 85.0
+    pwm_slew_rate: 6.0

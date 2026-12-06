@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>AGV Mecanum - Bộ Điều Khiển Robot Di Động</title>
+  <link rel="stylesheet" href="/static/styles.css?v=MOBILE-20261104-R11">
+</head>
+<body>
+
+  <!-- PORTRAIT ORIENTATION WARNING (Mobile Only) -->
+  <div class="portrait-warning-overlay" id="portraitWarning" aria-hidden="true">
+    <div class="rotate-phone-anim">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="2" width="16" height="20" rx="3" ry="3"/>
+        <line x1="12" y1="18" x2="12.01" y2="18"/>
+        <path d="M19 12a7 7 0 0 1-7 7M5 12a7 7 0 0 1 7-7"/>
+        <polyline points="12 1 12 5 16 5"/>
+      </svg>
+    </div>
+    <h2 class="rotate-title">Vui lòng xoay ngang thiết bị</h2>
+    <p class="rotate-desc">
+      Giao diện điều khiển công nghiệp AGV Mecanum được tối ưu hóa chuyên biệt cho chế độ nằm ngang (Landscape) nhằm đảm bảo công thái học hai tay cầm.
+    </p>
+  </div>
+
+  <!-- STAGE WRAPPER: FULLBLEED ACROSS ALL VIEWPORTS (NO SIMULATED PHONE SHELL) -->
+  <main class="stage-wrapper" id="stageWrapper">
+    <div class="iphone15-chassis" id="iphoneChassis">
+
+      <!-- MAIN TELEOP SCREEN CONTAINER -->
+      <div class="teleop-screen" id="teleopScreen">
+
+        <!-- ===================================================================
+             VIEWPORTS (CAMERA CHÍNH & BẢN ĐỒ SLAM MINI HOÁN ĐỔI)
+             =================================================================== -->
+        <div class="viewports-container" id="viewportsContainer">
+          
+          <!-- VIEWPORT 1: CAMERA STREAM LAYER -->
+          <div class="viewport-layer" id="viewportCamera" data-view="camera" tabindex="0" role="region" aria-label="Khung hình Camera FPV">
+            <div class="camera-viewport-body">
+              
+              <!-- Real Video Stream Image (Same-Origin /api/mobile/camera.mjpg) -->
+              <img id="cameraStreamImg" class="camera-stream-feed" src="/api/mobile/camera.mjpg" alt="Video FPV Robot Camera" draggable="false">
+
+              <!-- Offline / Disconnected Fallback State -->
+              <div class="stream-offline-overlay" id="cameraOfflineState">
+                <div class="offline-icon-box">
+                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                    <line x1="2" y1="2" x2="22" y2="22"/>
+                  </svg>
+                </div>
+                <div class="offline-msg-title" id="cameraOfflineTitle">Camera Chưa Kết Nối</div>
+                <div class="offline-msg-sub" id="cameraOfflineDesc">Đang chờ luồng hình ảnh MJPEG từ camera robot (/api/mobile/camera.mjpg)</div>
+                <button class="retry-stream-btn" id="btnRetryCamera">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                  <span>Thử lại kết nối</span>
+                </button>
+              </div>
+
+              <!-- Reticle HUD Overlay -->
+              <div class="camera-hud-layer" id="cameraHudLayer">
+                <div class="camera-reticle">
+                  <svg viewBox="0 0 100 100" fill="none" stroke="#38bdf8" stroke-width="1.2">
+                    <circle cx="50" cy="50" r="28" stroke-dasharray="4 4" opacity="0.45"/>
+                    <circle cx="50" cy="50" r="3" fill="#38bdf8"/>
+                    <line x1="50" y1="12" x2="50" y2="30"/>
+                    <line x1="50" y1="70" x2="50" y2="88"/>
+                    <line x1="12" y1="50" x2="30" y2="50"/>
+                    <line x1="70" y1="50" x2="88" y2="50"/>
+                    <path d="M 36 42 L 36 36 L 42 36"/>
+                    <path d="M 64 42 L 64 36 L 58 36"/>
+                    <path d="M 36 58 L 36 64 L 42 64"/>
+                    <path d="M 64 58 L 64 64 L 58 64"/>
+                  </svg>
+                </div>
+
+                <div class="cam-label-tag" id="cameraLabelTag">
+                  <div class="live-dot" id="cameraLiveDot"></div>
+                  <span id="cameraStatusText">CAMERA TRỰC TIẾP</span>
+                </div>
+              </div>
+
+              <!-- PiP Quick-Swap Badge (Khi Camera ở dạng góc nhỏ) -->
+              <div class="pip-swap-badge" title="Chạm để phóng to Camera">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 16V4m0 0L3 8m4-4l4 4m6 4v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <span>Phóng to Camera</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEWPORT 2: SLAM OCCUPANCY MAP LAYER (Default PiP Thumbnail) -->
+          <div class="viewport-layer pip-mode" id="viewportMap" data-view="map" tabindex="0" role="region" aria-label="Bản đồ 2D SLAM và Vị trí Robot">
+            <div class="map-viewport-body">
+              
+              <!-- SLAM Canvas Render (Grid + Occupancy Map PNG + Map-Frame Pose Arrow) -->
+              <canvas id="slamMapCanvas" class="slam-map-canvas"></canvas>
+
+              <!-- Map Unavailable / Idle State -->
+              <div class="map-offline-overlay" id="mapOfflineState">
+                <div class="offline-icon-box">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+                    <line x1="8" y1="2" x2="8" y2="18"/>
+                    <line x1="16" y1="6" x2="16" y2="22"/>
+                  </svg>
+                </div>
+                <div class="offline-msg-title" id="mapOfflineTitle">Chưa Có Bản Đồ SLAM</div>
+                <div class="offline-msg-sub">Khởi chạy chế độ "Lập bản đồ SLAM" để quét và đồng bộ dữ liệu OccupancyGrid thực tế</div>
+              </div>
+
+              <!-- Map Zoom Controls (Active in Main View Only) -->
+              <div class="map-zoom-controls" id="mapZoomControls" role="toolbar" aria-label="Điều khiển thu phóng bản đồ">
+                <button type="button" class="map-zoom-btn" id="btnMapZoomIn" title="Phóng to bản đồ" aria-label="Phóng to">+</button>
+                <button type="button" class="map-zoom-btn" id="btnMapZoomOut" title="Thu nhỏ bản đồ" aria-label="Thu nhỏ">−</button>
+                <button type="button" class="map-zoom-btn fit" id="btnMapZoomFit" title="Khớp toàn bộ bản đồ" aria-label="Khớp bản đồ">Fit</button>
+              </div>
+
+              <div class="map-label-tag">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                <span id="mapLabelText">BẢN ĐỒ 2D SLAM</span>
+              </div>
+
+              <div class="map-status-pill" id="mapStatusPill">
+                <span id="mapResolutionText">Đang chờ bản đồ</span>
+              </div>
+
+              <!-- PiP Quick-Swap Badge (Khi Bản đồ ở dạng góc nhỏ) -->
+              <div class="pip-swap-badge" title="Chạm để phóng to Bản đồ">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 16V4m0 0L3 8m4-4l4 4m6 4v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <span>Phóng to Bản đồ</span>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /viewports-container -->
+
+
+        <!-- ===================================================================
+             TOP HEADER BAR: ESSENTIAL ACTIONS ONLY (GUARANTEED STOP & RESUME >=44px)
+             =================================================================== -->
+        <header class="teleop-header" id="teleopHeader">
+          
+          <!-- LEFT GROUP: Brand, Unique Build Identifier, ROS & Stack Pills -->
+          <div class="header-left-group">
+            <div class="robot-model-badge">
+              <span class="brand-bolt">⚡</span>
+              <span class="brand-text">MECANUM</span>
+            </div>
+
+            <!-- Visible Build Identifier Badge -->
+            <span class="build-tag" id="buildVersionTag" title="Phiên bản phát hành giao diện di động">MOBILE-20261104-R11</span>
+
+            <!-- ROS Connection Pill -->
+            <div class="status-indicator-pill offline" id="rosStatusPill" title="Trạng thái kết nối ROS 2 Daemon">
+              <span class="status-dot"></span>
+              <span class="status-label" id="rosStatusLabel">ROS</span>
+            </div>
+
+            <!-- Stack Readiness Pill -->
+            <div class="status-indicator-pill standby" id="stackStatusPill" title="Trạng thái tiến trình Driver/Stack">
+              <span class="status-dot"></span>
+              <span class="status-label" id="stackStatusLabel">STACK</span>
+            </div>
+
+            <!-- Competing Source Warning Badge (Hidden by default) -->
+            <div class="competing-warning-pill" id="competingWarningPill" style="display:none;" title="Phát hiện nguồn điều khiển khác (Gamepad/Nav2)">
+              <span>⚠️ TRÙNG NGUỒN</span>
+            </div>
+          </div>
+
+          <!-- CENTER GROUP: Lease Ownership, Secondary Menu Toggle, View Swap -->
+          <div class="header-center-group">
+            <!-- Control Lease Pill & Action -->
+            <button class="lease-control-btn unowned" id="btnLeaseToggle" title="Chiếm hoặc Giải phóng quyền điều khiển robot">
+              <span class="lease-icon">🔑</span>
+              <span id="leaseBtnLabel">Chiếm quyền</span>
+            </button>
+
+            <!-- Secondary Drawer Toggle Button -->
+            <button class="secondary-toggle-btn" id="btnToggleSecondary" title="Mở bảng tính năng phụ: Chế độ SLAM/Manual, Tốc độ, Thu âm, Trợ giúp">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Menu</span>
+            </button>
+
+            <!-- View Swap Button -->
+            <button type="button" id="btnOpenMaps" title="Lưu bản đồ hoặc bắt đầu quét mới">💾 LƯU MAP</button>
+            <button class="view-swap-btn" id="btnSwapViews" title="Hoán đổi Camera ↔ Bản đồ">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 16V4m0 0L3 8m4-4l4 4m6 4v12m0 0l4-4m-4 4l-4-4"/></svg>
+              <span id="swapBtnText">Bản đồ</span>
+            </button>
+          </div>
+
+          <!-- RIGHT GROUP: Emergency STOP & Deliberate RESUME (Always prominent, >=44px) -->
+          <div class="header-right-group">
+            <!-- Emergency STOP Button (Always accessible, >=44px) -->
+            <button class="stop-danger-btn" id="btnEmergencyStop" title="Dừng khẩn cấp: Lệnh dừng phần mềm (Software Stop) đưa vận tốc về 0">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="4" y="4" width="16" height="16" rx="2.5"/>
+              </svg>
+              <span id="stopBtnText">DỪNG STOP</span>
+            </button>
+
+            <!-- Deliberate RESUME Button (Shown when Stopped and stack ready, >=44px) -->
+            <button class="resume-ready-btn" id="btnResumeMotion" style="display:none;" title="Mở khóa trạng thái STOP để cho phép điều khiển tiếp">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>MỞ KHÓA</span>
+            </button>
+          </div>
+
+        </header>
+        <section id="mapManager" class="map-manager" hidden aria-label="Quản lý bản đồ">
+          <div class="map-manager-heading"><strong>BẢN ĐỒ · SLAM</strong><button type="button" class="mode-btn" id="btnCloseMaps">Đóng</button></div>
+          <p>Quét lại chỉ bỏ phiên đang quét. Map đã lưu trên Pi luôn được giữ nguyên.</p>
+          <div class="map-manager-grid">
+            <div><h3>Map đã lưu</h3><button type="button" class="mode-btn" id="btnRefreshMaps">Tải lại danh sách</button><ul id="savedMapList"></ul></div>
+            <div><label for="mapCustomName">Tên map mới</label><input id="mapCustomName" maxlength="64" placeholder="VD: Phong lab tang 2" autocomplete="off"><p>1–64 chữ/số, khoảng trắng, _ hoặc -. Không ghi đè tên cũ.</p><button type="button" class="mode-btn" id="btnSaveMap">Lưu map lên Pi</button><hr><button type="button" class="mode-btn" id="btnResetMap">Bỏ phiên lỗi · Quét map mới</button><div id="mapResetConfirm" hidden><p>Map đang quét CHƯA LƯU sẽ mất. Các map đã lưu không bị xóa. Xe giữ STOP.</p><button type="button" class="mode-btn" id="btnConfirmResetMap">Xác nhận quét lại</button><button type="button" class="mode-btn" id="btnCancelResetMap">Hủy</button></div></div>
+          </div>
+          <p id="mapManagerStatus" role="status"></p>
+          <button type="button" id="btnBackFromMaps">← Quay lại điều khiển · Giữ STOP</button>
+        </section>
+
+        <!-- ===================================================================
+             SECONDARY ACTIONS BAR (Collapsible drawer: Separates non-essential
+             mode/audio actions from the top row so STOP/RESUME are never cramped)
+             =================================================================== -->
+        <div class="secondary-actions-bar" id="secondaryActionsBar">
+          <div class="settings-heading"><div><strong>CÀI ĐẶT ĐIỀU KHIỂN</strong><p>Thay đổi nguồn / tốc độ sẽ giữ xe STOP.</p></div><button type="button" id="btnCloseSettings">Đóng ✕</button></div>
+          <div class="secondary-actions-inner input-settings">
+            <section class="settings-card"><h3>01 · Điều khiển</h3><p>Chọn chế độ và nguồn điều khiển.</p>
+            
+            <!-- Mode Selector: Manual vs Mapping (Enabled only when Owner & Stopped) -->
+            <div class="mode-selector-group" id="modeSelectorGroup" title="Chuyển chế độ: Thủ công (Manual) / Lập bản đồ (Mapping)">
+              <button class="mode-btn active" id="btnModeManual" data-mode="manual">Manual</button>
+              <button class="mode-btn" id="btnModeMapping" data-mode="mapping">
+                <span class="slam-sparkle">🗺️</span> SLAM
+              </button>
+            </div>
+
+            <div class="input-choice">
+              <button type="button" class="mode-btn active" id="btnInputTouch" aria-pressed="true">Cảm ứng</button>
+              <button type="button" class="mode-btn" id="btnInputGamepad" aria-pressed="false">🎮 Tay cầm · RT ga</button>
+              <button type="button" class="mode-btn" id="btnToggleSticks" aria-pressed="false">Ẩn cần</button>
+            </div>
+            <span id="gamepadStatus" role="status">Cắm tay cầm vào điện thoại · RT ga · B STOP</span>
+            </section>
+            <section class="settings-card settings-speed"><h3>02 · Giới hạn tốc độ</h3><p>Giới hạn lệnh, không phải tốc độ đo.</p>
+            <div class="speed-selector-group" title="Giới hạn tốc độ an toàn">
+              <button class="speed-btn active" data-speed="0.08">0.08</button>
+              <button class="speed-btn" data-speed="0.15">0.15 m/s</button>
+            </div>
+
+              <label>Cấu hình sàn <select id="speedProfile"><option value="gym">GYM</option><option value="lab">LAB</option></select></label>
+              <label for="speedVx">Tiến/lùi <output id="speedVxValue">0.08 m/s</output></label>
+              <input id="speedVx" type="range" min="0" max="0.30" step="0.01" value="0.08">
+              <label for="speedVy">Dạt ngang <output id="speedVyValue">0.08 m/s</output></label>
+              <input id="speedVy" type="range" min="0" max="0.30" step="0.01" value="0.08">
+              <label for="speedWz">Xoay <output id="speedWzValue">0.45 rad/s</output></label>
+              <input id="speedWz" type="range" min="0" max="0.45" step="0.01" value="0.45">
+              <small>Lưu trên điện thoại này. Đổi tốc độ/sàn/nguồn sẽ STOP.</small>
+            </section>
+            <section class="settings-card"><h3>03 · Tay cầm</h3><p>Profile thiết bị và gán nút khi xe STOP.</p>
+              <label>Profile tay cầm <select id="controllerProfile"><option value="auto">Tự động / Standard</option><option value="g8">GameSir G8</option><option value="custom">Tùy chỉnh / tay cầm khác</option></select></label>
+              <div class="input-choice"><button type="button" class="mode-btn" id="btnCalibratePad">Gán / kiểm tra cần, RT, B</button><button type="button" class="mode-btn" id="btnCapturePad" hidden>Ghi bước này</button><button type="button" class="mode-btn" id="btnCancelPad" hidden>Hủy</button></div>
+              <span id="padCalibrationStatus" role="status">Tay cầm mapping trống: gán một lần khi STOP, lưu theo thiết bị.</span>
+              <label>Tên Custom <input id="customProfileName" type="text" maxlength="64" placeholder="VD: GameSir G8 của tôi"></label>
+              <div class="input-choice"><button type="button" class="mode-btn" id="btnSaveCustomProfile">Lưu Custom lên Pi</button></div>
+            </section>
+            <section class="settings-card"><h3>04 · Tiện ích</h3><p>Thu âm từ robot và hướng dẫn sử dụng.</p>
+
+            <!-- Robot Camera ALSA Hardware Microphone Controller -->
+            <div class="robot-audio-group">
+              <button class="robot-audio-btn" id="btnRobotAudio" title="Thu âm qua micro phần cứng camera robot (không dùng mic điện thoại)">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="23"/>
+                </svg>
+                <span id="audioBtnLabel">Mic robot</span>
+                <div class="audio-rec-wave">
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                </div>
+                <span class="audio-rec-badge" id="audioTimerBadge" style="display:none;">00:00</span>
+              </button>
+
+              <!-- Download Button for Latest Recording -->
+              <a class="audio-download-btn" id="btnAudioDownload" href="/api/mobile/audio/download" download="robot_record.wav" target="_blank" style="display:none;" title="Tải bản thu âm mới nhất từ robot">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Tải WAV</span>
+              </a>
+            </div>
+
+            <!-- Help & System Info Button -->
+            <button class="secondary-info-btn" id="btnOpenHelp" title="Thông tin kỹ thuật & API">
+              <span>ℹ️ Hướng dẫn</span>
+            </button>
+
+            </section>
+          </div>
+        </div>
+
+
+        <!-- ===================================================================
+             BOTTOM CONTROLS OVERLAY: DUAL MULTITOUCH JOYSTICKS & STATUS STRIP
+             =================================================================== -->
+        <div class="controls-overlay" id="controlsOverlay">
+          
+          <!-- LEFT JOYSTICK POD: Translation (vx: Forward/Backward, vy: Left/Right Strafe) -->
+          <div class="joystick-pod left-pod" id="podLeft">
+            <div class="pod-header">
+              <span class="pod-title">TỊNH TIẾN (vx / vy)</span>
+              <span class="pod-subtext">Mecanum</span>
+            </div>
+
+            <div class="joystick-base" id="joyBaseLeft" touch-action="none">
+              <div class="joystick-crosshair">
+                <div class="cross-line-h"></div>
+                <div class="cross-line-v"></div>
+                <span class="dir-label top">TIẾN</span>
+                <span class="dir-label bottom">LÙI</span>
+                <span class="dir-label left">TRÁI</span>
+                <span class="dir-label right">PHẢI</span>
+              </div>
+
+              <div class="joystick-knob" id="joyKnobLeft">
+                <div class="knob-cap"></div>
+              </div>
+            </div>
+
+            <div class="pod-readouts">
+              <div class="readout-chip">vx: <span class="val" id="readoutVx">+0.00</span></div>
+              <div class="readout-chip">vy: <span class="val" id="readoutVy">+0.00</span></div>
+            </div>
+          </div>
+
+          <!-- CENTER STATUS STRIP (Telemetry & Safety Notifications) -->
+          <div class="center-status-strip" id="centerStatusStrip">
+            
+            <!-- Latched STOP Alert Banner -->
+            <div class="latched-stop-banner" id="latchedStopBanner">
+              <span class="stop-icon-pulse">🛑</span>
+              <span class="banner-text">HỆ THỐNG ĐANG DỪNG (STOP KHÓA)</span>
+            </div>
+
+            <!-- Lease Unowned Notice -->
+            <div class="unowned-lease-banner" id="unownedLeaseBanner" style="display:none;">
+              <span>⚠️ CHƯA NHẬN QUYỀN ĐIỀU KHIỂN · BẤM 'CHIẾM QUYỀN' ĐỂ MỞ CẦN GẠT</span>
+            </div>
+
+            <!-- Robot Map Pose Readout (Only displayed when pose is in map frame and fresh) -->
+            <div class="pose-telemetry-badge" id="poseTelemetryBadge" style="display:none;">
+              <span class="pose-label">POSE:</span>
+              <span class="pose-val" id="poseCoordinates">x: 0.00m y: 0.00m θ: 0.0°</span>
+            </div>
+          </div>
+
+          <!-- RIGHT JOYSTICK POD: Yaw Angular Rotation (wz: Turn Left / Turn Right) -->
+          <div class="joystick-pod right-pod" id="podRight">
+            <div class="pod-header">
+              <span class="pod-title">XOAY HƯỚNG (wz)</span>
+              <span class="pod-subtext">Góc Yaw</span>
+            </div>
+
+            <div class="joystick-base" id="joyBaseRight" touch-action="none">
+              <div class="yaw-rail-guide"></div>
+
+              <div class="joystick-crosshair">
+                <div class="cross-line-h" style="background: rgba(192, 132, 252, 0.25);"></div>
+                <div class="cross-line-v" style="opacity: 0.15;"></div>
+                <span class="dir-label top" style="opacity: 0.25;">(KHÓA DỌC)</span>
+                <span class="dir-label bottom" style="opacity: 0.25;">(CHỈ YAW)</span>
+                <span class="dir-label left" style="color: var(--accent-purple);">↺ TRÁI</span>
+                <span class="dir-label right" style="color: var(--accent-purple);">PHẢI ↻</span>
+              </div>
+
+              <div class="joystick-knob" id="joyKnobRight">
+                <div class="knob-cap"></div>
+              </div>
+            </div>
+
+            <div class="pod-readouts">
+              <div class="readout-chip">wz: <span class="val" id="readoutWz">+0.00</span></div>
+              <div class="readout-chip unit">rad/s</div>
+            </div>
+          </div>
+
+        </div><!-- /controls-overlay -->
+
+
+        <!-- ===================================================================
+             EXACT 6-DIGIT PIN AUTHENTICATION MODAL OVERLAY
+             =================================================================== -->
+        <div class="auth-modal-backdrop" id="authModalBackdrop">
+          <div class="auth-modal-card">
+            <div class="auth-card-header">
+              <div class="auth-badge-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </div>
+              <h2 class="auth-title">Xác Thực Điều Khiển AGV</h2>
+              <p class="auth-subtitle">Nhập mã PIN vận hành (6 chữ số) để đăng nhập an toàn</p>
+            </div>
+
+            <!-- EXACT 6 PIN DOTS -->
+            <div class="auth-pin-display" id="authPinDisplay">
+              <div class="pin-dot"></div>
+              <div class="pin-dot"></div>
+              <div class="pin-dot"></div>
+              <div class="pin-dot"></div>
+              <div class="pin-dot"></div>
+              <div class="pin-dot"></div>
+            </div>
+
+            <div class="auth-error-msg" id="authErrorMsg"></div>
+
+            <!-- Touch Keypad Grid -->
+            <div class="auth-keypad-grid" id="authKeypad">
+              <button class="key-btn" data-key="1">1</button>
+              <button class="key-btn" data-key="2">2</button>
+              <button class="key-btn" data-key="3">3</button>
+              <button class="key-btn" data-key="4">4</button>
+              <button class="key-btn" data-key="5">5</button>
+              <button class="key-btn" data-key="6">6</button>
+              <button class="key-btn" data-key="7">7</button>
+              <button class="key-btn" data-key="8">8</button>
+              <button class="key-btn" data-key="9">9</button>
+              <button class="key-btn action-key" id="btnPinClear">C</button>
+              <button class="key-btn" data-key="0">0</button>
+              <button class="key-btn action-key enter" id="btnPinSubmit">➔</button>
+            </div>
+
+            <div class="auth-fallback-box">
+              <input type="password" id="pinInputFallback" placeholder="Nhập đúng 6 chữ số PIN" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+              <button type="button" class="btn-fallback-login" id="btnFallbackLogin">Đăng nhập</button>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- ===================================================================
+             HELP & ARCHITECTURE INFO MODAL
+             =================================================================== -->
+        <div class="info-modal-backdrop" id="infoModalBackdrop">
+          <div class="info-modal-card">
+            <div class="modal-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Thông Tin Hệ Thống Điều Khiển AGV Mecanum</span>
+            </div>
+            <div class="modal-text">
+              Giao diện chuẩn công nghiệp sản xuất dành cho thiết bị cầm tay <strong>Landscape (932 × 430 px / 850 × 300 px)</strong> kết nối trực tiếp tầng điều khiển robot qua REST & Media Cookie API:
+            </div>
+            <ul class="modal-features-list">
+              <li><strong>Bảo mật & Quyền điều khiển:</strong> Phiên làm việc được quản lý bằng HttpOnly SameSite=Strict Cookie; mỗi thời điểm chỉ có 1 phiên nắm quyền điều khiển (Lease).</li>
+              <li><strong>Cần gạt Cảm ứng Đa điểm (Pointer Capture):</strong> Trực tiếp tính toán vector tịnh tiến (vx/vy) và góc xoay (wz); an toàn tự ngắt về 0 khi nhấc tay, mất nét, đổi tab hoặc ứng dụng chạy ngầm.</li>
+              <li><strong>Tốc độ và tay cầm:</strong> Menu chỉnh tiến/lùi và dạt ngang tối đa 0,30 m/s, xoay tối đa 0,45 rad/s. Xbox USB cắm điện thoại: RT ga, cần trái di chuyển, cần phải xoay, B STOP. Thả RT và đưa cần về giữa trước khi MỞ KHÓA. STOP luôn có ưu tiên; đây là dừng phần mềm.</li>
+              <li><strong>Media Thực Tế:</strong> Luồng Camera MJPEG và Bản đồ SLAM OccupancyGrid thật từ ROS 2 node; micro camera robot ALSA thu âm và tải tệp WAV trực tiếp.</li>
+            </ul>
+            <button class="modal-close-btn" id="btnCloseHelp">Đóng bảng thông tin</button>
+          </div>
+        </div>
+
+        <!-- NOTIFICATION TOAST -->
+        <div class="system-toast" id="systemToast" role="alert" aria-live="polite">
+          <span class="toast-icon" id="toastIcon">ℹ️</span>
+          <span class="toast-msg" id="toastMsg">Sẵn sàng</span>
+        </div>
+
+        <!-- Hidden elements for backward DOM compatibility with app.js bindings -->
+        <div style="display:none;" aria-hidden="true">
+          <button id="btnModeFrame"></button>
+          <button id="btnModeFull"></button>
+        </div>
+
+      </div><!-- /teleop-screen -->
+    </div><!-- /iphone15-chassis -->
+  </main>
+
+  <!-- APPLICATION CORE SCRIPT -->
+  <script src="/static/control_input.js?v=MOBILE-20261104-R8"></script>
+  <script src="/static/app.js?v=MOBILE-20261104-R11"></script>
+</body>
+</html>
