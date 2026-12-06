@@ -31,7 +31,8 @@ def prepare(monkeypatch, tmp_path, running=False):
     m.start_gateway = Mock()
     m.wait_gateway = Mock()
     m.wait_ready = Mock(return_value=True)
-    m.time.sleep = Mock()
+    # Replace the launcher's binding, not the shared time module used by other tests.
+    m.time = types.SimpleNamespace(sleep=Mock(), monotonic=m.time.monotonic)
     return m
 
 
