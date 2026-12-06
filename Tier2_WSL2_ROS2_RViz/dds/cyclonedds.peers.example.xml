@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TEMPLATE ONLY - replace the placeholders before use.
+
+  Use this when multicast is unavailable and the robot/workstation must be
+  reached through a routed link (for example a Tailscale network). Replace:
+    YOUR_INTERFACE  with the local interface name (e.g. tailscale0, eth0)
+    ROBOT_IP        with the robot's address on that network
+    WORKSTATION_IP  with this workstation's address on that network
+
+  Do not commit real addresses to a public repository.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <Interfaces>
+        <NetworkInterface name="YOUR_INTERFACE"/>
+      </Interfaces>
+      <AllowMulticast>false</AllowMulticast>
+      <MaxMessageSize>1200B</MaxMessageSize>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>20</MaxAutoParticipantIndex>
+      <Peers>
+        <Peer address="ROBOT_IP"/>
+        <Peer address="WORKSTATION_IP"/>
+      </Peers>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

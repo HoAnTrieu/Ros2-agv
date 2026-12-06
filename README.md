@@ -1,104 +1,60 @@
-# ROS 2 AGV · Mecanum Mobile Mapping
+# ROS 2 AGV · Mecanum
 
-**Lái xe Mecanum từ điện thoại, xem camera và lưu bản đồ SLAM ngay trên Raspberry Pi.**
+Xe AGV bốn bánh Mecanum dùng **Raspberry Pi + ESP32**: lái đa hướng từ điện thoại, quét bản đồ với LiDAR, lưu bản đồ để chạy chế độ Nav2, và theo dõi nguồn UPS độc lập.
 
-`ROS 2 Humble` · `Raspberry Pi + ESP32` · `RPLIDAR C1` · `Mobile UI R11`
+`ROS 2 Humble` · `Ubuntu 22.04` · `RPLIDAR C1` · `ESP32 + encoder`
 
-[Ảnh demo](#-ảnh-demo) · [Sơ đồ hoạt động](#-sơ-đồ-hoạt-động) · [Chạy demo](#-chạy-demo-trên-pi) · [Mã nguồn](#-đọc-mã-nguồn)
+[Ảnh demo](#ảnh-demo) · [Xe hoạt động thế nào?](#xe-hoạt-động-thế-nào) · [Dựng lại hệ thống](#dựng-lại-hệ-thống) · [Cấu trúc mã nguồn](#cấu-trúc-mã-nguồn)
 
-## 📷 Ảnh demo
+## Ảnh demo
 
-<p align="center">
-  <img src="docs/images/mobile-settings-r11.png" width="880" alt="Giao diện mobile R11: Settings, nút lưu map, trạng thái kết nối ROS và nút STOP">
-  <br><em>Ảnh chụp giao diện R11 từ gateway trên Pi: chọn chế độ, chỉnh giới hạn lệnh và mở bảng lưu bản đồ.</em>
-</p>
+| Xe Mecanum và bản đồ trên laptop | Giao diện điện thoại R11 |
+| :---: | :---: |
+| <img src="docs/images/robot-demo.jpg" width="380" alt="Xe AGV vật lý cạnh laptop đang hiển thị bản đồ"> | <img src="docs/images/mobile-settings-r11.png" width="440" alt="Màn hình cài đặt chế độ và giới hạn tốc độ của Mobile UI R11"> |
+| Khung hình từ buổi demo. | Chọn chế độ, nguồn điều khiển và giới hạn lệnh. |
 
-<p align="center">
-  <img src="docs/images/robot-demo.jpg" width="300" alt="Xe AGV Mecanum thật với LiDAR cạnh laptop trong buổi demo">
-  <br><em>Khung hình từ video demo xe thật. Laptop trong ảnh đang hiển thị RViz.</em>
-</p>
-
-## Tính năng
-
-| Tính năng | Cách hoạt động |
-| --- | --- |
-| **Lái đa hướng** | Hai cần cảm ứng hoặc tay cầm USB/OTG trên điện thoại. Điều khiển tiến/lùi, dạt ngang và xoay; nguồn nhập được chọn riêng. |
-| **Manual / SLAM** | Manual chạy stack cơ sở. SLAM thêm LiDAR và SLAM Toolbox để quét bản đồ trong lúc người vận hành lái. |
-| **Quan sát trực tiếp** | Gateway gửi camera MJPEG, bản đồ hiện hành và vị trí ước lượng về trình duyệt khi có dữ liệu. |
-| **Lưu bản đồ** | Nav2 Map Saver ghi cặp YAML + PGM trên Pi; tên trùng bị từ chối. Quét mới chỉ bỏ phiên SLAM chưa lưu. |
-| **Quyền điều khiển** | Một client giữ quyền tại một thời điểm. Khởi động và chuyển chế độ giữ STOP; người vận hành chủ động mở khóa. |
-
-## 🧭 Sơ đồ hoạt động
+## Xe hoạt động thế nào
 
 ```mermaid
-flowchart TD
-    Browser["Điện thoại · PIN + chiếm quyền"]
-    Gateway["Gateway trên Pi · FastAPI"]
-    Guard{"Có quyền, đã mở khóa,<br/>stack sẵn sàng và lệnh còn mới?"}
-    Bridge["ROS bridge → /cmd_vel"]
-    Base["Mecanum base → serial → ESP32"]
-    Sensors["LiDAR + odometry"]
-    Slam["SLAM Toolbox"]
-    Saver["Nav2 Map Saver → YAML + PGM"]
-    Stop["Chặn lệnh chạy"]
-
-    Browser -->|"WebSocket · vx / vy / wz"| Gateway
-    Gateway --> Guard
-    Guard -->|Đạt| Bridge
-    Guard -->|Không đạt| Stop
-    Bridge --> Base
-    Base -->|"Odometry lọc qua EKF"| Sensors
-    Sensors --> Slam
-    Slam -->|"/map và TF"| Gateway
-    Gateway -->|"Camera / map / trạng thái"| Browser
-    Gateway -->|"Lưu khi có quyền, STOP và map còn mới"| Saver
-    Slam -->|"/map"| Saver
+flowchart LR
+    Phone["Điện thoại · Mobile UI R11"] -->|"WebSocket · PIN, quyền điều khiển và STOP"| Gateway["Gateway trên Raspberry Pi"]
+    Gateway -->|"/cmd_vel"| Base["ROS 2 · mecanum_base"]
+    Base -->|"UART 115200 · MOTORS"| MCU["ESP32 · bốn mô-tơ"]
+    MCU -->|"TELEM · encoder và IMU"| Base
+    Base -->|"/wheel/odom_raw và /imu/data_raw"| EKF["EKF · robot_localization"]
+    Lidar["RPLIDAR C1"] -->|"/scan"| Slam["SLAM Toolbox"]
+    EKF -->|"TF odom → base_footprint"| Slam
+    Slam -->|"/map và TF map → odom"| Gateway
+    Slam -->|"Map Saver"| Map["Bản đồ YAML + PGM"]
+    Map -.->|"Chế độ định vị và điều hướng riêng"| Nav["Nav2 + AMCL"]
+    Nav -.->|"/cmd_vel · không chạy song song với teleop"| Base
 ```
 
-Giới hạn **lệnh** tịnh tiến là `0,30 m/s` theo chuẩn vector phẳng; giới hạn xoay là `0,45 rad/s`. Watchdog của lệnh chuyển động là `250 ms`, quyền điều khiển hết hạn sau `1 s` nếu không được gia hạn. Đây là giá trị cấu hình, không phải số đo tốc độ hay độ trễ của xe.
+**Manual** chạy stack cơ sở. **SLAM** thêm LiDAR và SLAM Toolbox; bản đồ được tạo trong lúc người vận hành lái. **Nav2** là chế độ riêng dùng bản đồ đã lưu. SCADA điều khiển thật và SmartWarehouse mô phỏng là hai chương trình khác nhau. Mạch UPS đọc điện áp/dòng và hiển thị OLED độc lập, không điều khiển mô-tơ.
 
-## 🚀 Chạy demo trên Pi
+[Sơ đồ chi tiết theo từng tầng](docs/architecture/) · [Logic Mobile UI R11](docs/handoff/mobile-ui-r11/CODE_LOGIC_DIAGRAMS.md)
 
-Lệnh dưới đây dành cho **Pi đã cấu hình robot**:
+## Dựng lại hệ thống
 
-```bash
-bash /home/nhomloc/robot/UI-AGV-MAPPING.sh
-```
+1. **ESP32:** dùng [sketch ROS 2 `robot_wheel_calibration`](Tier1_Windows_GroundStation/). Base driver dùng `MOTORS,…` và `TELEM,…` dạng CSV ở **115200 baud**. Các sketch CRC trong `firmware/encoder/` không thay trực tiếp được.
+2. **Raspberry Pi:** theo [hướng dẫn Raspberry Pi](Tier3_RaspberryPi_Robot/README.md) để cài ROS 2 Humble, build workspace, thiết lập `/dev/esp32` và `/dev/rplidar`, rồi khởi chạy đúng chế độ. Dùng địa chỉ Pi, cấu hình DDS và thông tin đăng nhập của hệ thống mới.
+3. **Điện thoại hoặc RViz:** mở Mobile UI trên mạng riêng, đọc PIN tại Pi, chiếm quyền rồi mở khóa; hoặc dùng [RViz trên WSL2](Tier2_WSL2_ROS2_RViz/) để quan sát `/scan`, `/map` và TF. Không mở hai nguồn phát `/cmd_vel` cùng lúc.
+4. **Lưu bản đồ:** trong chế độ SLAM, đưa xe về **STOP** rồi lưu bản đồ qua UI hoặc theo hướng dẫn Pi. Giữ cặp YAML + PGM cùng thư mục để dùng lại với Nav2.
 
-1. Chờ `SAN SANG - STOP`. Script khởi động web + SLAM, hoặc dừng và khởi động lại hai phiên `mobile_gateway` và `agv_mobile` nếu đã chạy.
-2. Điện thoại cùng mạng mở `http://192.168.1.52:8001/` nếu Pi đang dùng địa chỉ đó. Đọc PIN cục bộ trên Pi: `cat ~/.config/agv-mobile/pin`.
-3. Đăng nhập → **Chiếm quyền** → kiểm tra trạng thái stack. Nếu dùng tay cầm, cắm vào điện thoại, thả RT và đưa cần về giữa trước khi bấm **MỞ KHÓA**.
-4. Muốn lưu kết quả SLAM: mở **LƯU MAP**, đặt tên mới rồi chọn **Lưu map lên Pi**.
+> **STOP trên web không thay thế ngắt nguồn mô-tơ.** Trước lần kiểm tra đầu, nâng bánh khỏi mặt sàn, chuẩn bị ngắt vật lý, kiểm tra chiều bánh/encoder và chỉ bật một nguồn điều khiển. Không công khai cổng điều khiển ra Internet; SCADA điều khiển thật là mã tham khảo không có lớp xác thực đầy đủ.
 
-> **STOP trên web là dừng phần mềm.** Không dùng đồng thời một nguồn khác phát `/cmd_vel`. Lưu map trước khi chạy lại script: lần restart bắt đầu phiên SLAM mới.
+## Cấu trúc mã nguồn
 
-<details>
-<summary><strong>Điều kiện cài đặt và đường dẫn trên Pi</strong></summary>
-
-- Môi trường gốc dùng Linux, ROS 2 Humble, `rmw_cyclonedds_cpp`, ROS domain `42` và `tmux`. Hai launcher giữ nguyên các đường dẫn triển khai theo user `nhomloc`.
-- Đặt `mobile_teleop/`, hai launcher, `agv.urdf`, `agv_chassis.stl` và hai file cấu hình trong đúng vị trí dưới `/home/nhomloc/robot/`, theo cây `Tier3_RaspberryPi_Robot/robot/` của repo.
-- Đặt `mecanum_base` ở `/home/nhomloc/ros2_ws/src/`, bổ sung [driver `sllidar_ros2`](https://github.com/Slamtec/sllidar_ros2) có `sllidar_c1_launch.py`, rồi build workspace đến khi có `/home/nhomloc/ros2_ws/install/setup.bash`. ROS stack cần `robot_localization`, `robot_state_publisher`, `slam_toolbox` và `nav2_map_server`.
-- Pi cần cấu hình CycloneDDS **của mạng đang sử dụng** tại `/home/nhomloc/dds/cyclonedds.xml`, cùng quyền truy cập serial cho `/dev/esp32` và `/dev/rplidar`. Các peer riêng và quy tắc gắn thiết bị theo serial không nằm trong repo.
-- Gateway cần Python với FastAPI, Uvicorn có WebSocket, NumPy, Pillow, PyYAML và OpenCV cho camera. Driver base cần PySerial; thu âm dùng ALSA `arecord`. Camera và mic cần quyền truy cập thiết bị tương ứng.
-- Repo này chứa UI, gateway và bringup Manual/SLAM của Pi. Firmware ESP32, SCADA Windows, môi trường WSL, bản đồ đã lưu và thông tin đăng nhập không nằm trong bản phát hành này.
-
-</details>
-
-## 🗂 Đọc mã nguồn
-
-| Thành phần | Bắt đầu từ |
+| Đường dẫn | Vai trò |
 | --- | --- |
-| HTML, CSS, JavaScript; joystick và gamepad | [`mobile_teleop/static/`](Tier3_RaspberryPi_Robot/robot/mobile_teleop/static/) |
-| API và luồng điều khiển WebSocket | [`server.py`](Tier3_RaspberryPi_Robot/robot/mobile_teleop/server.py) |
-| Quyền điều khiển, epoch, watchdog | [`lease.py`](Tier3_RaspberryPi_Robot/robot/mobile_teleop/lease.py) |
-| ROS bridge và quản lý Manual/SLAM | [`ros_bridge.py`](Tier3_RaspberryPi_Robot/robot/mobile_teleop/ros_bridge.py) · [`process_manager.py`](Tier3_RaspberryPi_Robot/robot/mobile_teleop/process_manager.py) |
-| Lưu YAML + PGM | [`maps.py`](Tier3_RaspberryPi_Robot/robot/mobile_teleop/maps.py) |
-| Base driver, EKF, launch | [`mecanum_base/`](Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/) |
-| Khởi động / restart | [`UI-AGV-MAPPING.sh`](Tier3_RaspberryPi_Robot/robot/UI-AGV-MAPPING.sh) |
-| Sơ đồ chi tiết cho báo cáo | [7 sơ đồ logic R11](docs/handoff/mobile-ui-r11/CODE_LOGIC_DIAGRAMS.md) |
+| [`Tier1_Windows_GroundStation/`](Tier1_Windows_GroundStation/) | Firmware ESP32 tương thích ROS 2 và công cụ hiệu chuẩn. |
+| [`Tier2_WSL2_ROS2_RViz/`](Tier2_WSL2_ROS2_RViz/) | Cấu hình quan sát ROS 2/RViz từ máy Windows qua WSL2. |
+| [`Tier3_RaspberryPi_Robot/`](Tier3_RaspberryPi_Robot/) | Base driver, EKF, SLAM, Nav2, Mobile UI và SCADA của xe. |
+| [`firmware/`](firmware/) | Các bản encoder thử nghiệm và bản không encoder đời trước, tách khỏi đường triển khai chính. |
+| [`hardware/ups-monitor/`](hardware/ups-monitor/) | INA219, OLED 128×64 và cảnh báo buzzer tùy chọn. |
+| [`scada/simulation/`](scada/simulation/) | SmartWarehouse V1–V3: mô phỏng kho 2D, không kết nối xe. |
+| [`tests/`](tests/) | Kiểm thử Mobile UI, API và vòng đời ROS giả lập. |
 
-Các kiểm thử trong [`tests/`](tests/) dùng để rà logic launcher, input, API và vòng đời ROS. Chúng không thay cho nghiệm thu trên robot.
+Đây là bản khôi phục có chọn lọc từ `THE_3_DAY_SOURCE` và các thư mục phần cứng liên quan, không phải ảnh sao lưu hệ điều hành. [Ghi chú nguồn gốc](docs/source-recovery.md) giải thích cách phân biệt các bản và những gì không đưa lên GitHub. Kiểm thử máy tính không thay thế nghiệm thu trên robot.
 
----
-
-Giấy phép: [MIT](LICENSE).
+[Giấy phép hiện có](LICENSE). Giữ nguyên thông báo giấy phép trong từng thành phần; xem ghi chú nguồn gốc trước khi tái phân phối phần bổ sung.

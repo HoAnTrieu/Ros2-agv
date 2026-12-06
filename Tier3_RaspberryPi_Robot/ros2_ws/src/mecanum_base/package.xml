@@ -4,7 +4,7 @@
   <name>mecanum_base</name>
   <version>1.0.0</version>
   <description>Base controller, kinematics, and EKF bringup for 4-wheel Mecanum AGV</description>
-  <maintainer email="nhomloc@local.dev">nhomloc</maintainer>
+  <maintainer email="maintainer@example.invalid">AGV Mecanum Project</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>

@@ -1,0 +1,22 @@
+[Unit]
+Description=Local Raspberry Pi UPS OLED monitor
+After=multi-user.target
+
+[Service]
+Type=simple
+User=upsmon
+Group=upsmon
+SupplementaryGroups=i2c
+WorkingDirectory=/opt/ups-monitor
+RuntimeDirectory=ups-monitor
+RuntimeDirectoryMode=0700
+ExecStart=/opt/ups-monitor/.venv/bin/python -m raspberry_ups_monitor.app --oled sh1106
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

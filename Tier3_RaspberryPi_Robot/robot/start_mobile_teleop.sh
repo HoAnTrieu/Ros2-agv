@@ -14,14 +14,15 @@ if [ -f "/opt/ros/humble/setup.bash" ]; then
     source /opt/ros/humble/setup.bash
 fi
 
-if [ -f "/home/nhomloc/ros2_ws/install/setup.bash" ]; then
-    source /home/nhomloc/ros2_ws/install/setup.bash
+WS="${AGV_WS:-$HOME/ros2_ws}"
+if [ -f "${WS}/install/setup.bash" ]; then
+    source "${WS}/install/setup.bash"
 fi
 
 export ROS_DOMAIN_ID=42
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
-if [ -f "/home/nhomloc/dds/cyclonedds.xml" ]; then
-    export CYCLONEDDS_URI=file:///home/nhomloc/dds/cyclonedds.xml
+if [ -f "$HOME/dds/cyclonedds.xml" ]; then
+    export CYCLONEDDS_URI=file://$HOME/dds/cyclonedds.xml
 fi
 
 # Load or generate PIN safely in ~/.config/agv-mobile/pin (mode 600)
@@ -51,6 +52,6 @@ echo "========================================================================"
 
 exec python3 -m uvicorn mobile_teleop.server:create_app \
     --factory \
-    --host 0.0.0.0 \
+    --host "${AGV_MOBILE_HOST:-0.0.0.0}" \
     --port 8001 \
     --log-level info

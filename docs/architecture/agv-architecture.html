@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiến trúc AGV Mecanum</title>
+  <style>
+    :root { color-scheme: light; --ink:#172b3b; --muted:#526579; --line:#9aabba; --blue:#e7f2ff; --green:#e9f8f2; --amber:#fff3dd; --red:#fff0ee; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:32px; background:#f3f6f8; color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:1420px; margin:auto; }
+    h1 { margin:0 0 8px; font-size:clamp(1.7rem,3vw,2.4rem); letter-spacing:-.03em; }
+    p { max-width:78ch; color:var(--muted); }
+    .frame { overflow-x:auto; padding:16px; border:1px solid #d5dee5; border-radius:18px; background:#fff; box-shadow:0 16px 42px #23384a12; }
+    svg { display:block; min-width:1050px; width:100%; height:auto; }
+    .box { stroke-width:2; rx:14; }
+    .control { fill:var(--blue); stroke:#2463a6; }
+    .compute { fill:var(--green); stroke:#238064; }
+    .hardware { fill:var(--amber); stroke:#b87516; }
+    .caution { fill:var(--red); stroke:#b5473c; }
+    .neutral { fill:#f3f5f7; stroke:#6f7c89; }
+    .zone { fill:#f8fbff; stroke:#6683a6; stroke-width:2; stroke-dasharray:8 6; rx:18; }
+    .title { font-size:19px; font-weight:700; fill:#152b3c; }
+    .label { font-size:14px; fill:#33485b; }
+    .small { font-size:12px; fill:#526579; }
+    .zone-title { font-size:13px; font-weight:700; letter-spacing:.08em; fill:#486580; }
+    .edge { fill:none; stroke:#526579; stroke-width:2.2; marker-end:url(#arrow); }
+    .dashed { stroke-dasharray:7 6; }
+    .edge-label { font-size:12px; fill:#354b5e; }
+    @media (max-width:640px) { body { padding:18px 12px; } .frame { padding:8px; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Kiến trúc AGV Mecanum</h1>
+  <p>Sơ đồ tĩnh, tự chứa và chạy ngoại tuyến. Đây là luồng phần mềm đọc từ mã nguồn/cấu hình; không xác nhận thiết bị đang kết nối hoặc phần cứng đã được thử nghiệm.</p>
+  <div class="frame">
+  <svg viewBox="0 0 1380 850" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg">
+    <title id="diagram-title">Sơ đồ kiến trúc AGV Mecanum ROS 2</title>
+    <desc id="diagram-desc">Mobile có PIN, lease và STOP gửi cmd_vel qua ROS bridge đến base driver trên Pi. Base giao tiếp UART hai chiều với ESP32 encoder và IMU. EKF hợp nhất odometry bánh và IMU; LiDAR đi vào SLAM để tạo map và TF. UPS độc lập, SmartWarehouse offline và SCADA cũ không xác thực được tách riêng.</desc>
+    <defs>
+      <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#526579"/></marker>
+    </defs>
+    <rect class="zone" x="30" y="46" width="270" height="355"/>
+    <text class="zone-title" x="50" y="73">ĐIỆN THOẠI / PI · MOBILE</text>
+    <rect class="box control" x="60" y="102" width="210" height="66"/>
+    <text class="title" x="165" y="131" text-anchor="middle">Giao diện điều khiển</text><text class="small" x="165" y="151" text-anchor="middle">web mobile</text>
+    <rect class="box control" x="60" y="198" width="210" height="92"/>
+    <text class="title" x="165" y="227" text-anchor="middle">Cổng điều khiển</text>
+    <text class="label" x="165" y="250" text-anchor="middle">PIN · lease · STOP / resume</text>
+    <text class="small" x="165" y="271" text-anchor="middle">stack ready · lệnh còn hạn</text>
+    <rect class="box control" x="60" y="321" width="210" height="55"/>
+    <text class="title" x="165" y="354" text-anchor="middle">Mobile ROS bridge</text>
+    <path class="edge" d="M165 168V195"/><path class="edge" d="M165 290V318"/>
+
+    <rect class="zone" x="340" y="46" width="710" height="500"/>
+    <text class="zone-title" x="365" y="73">RASPBERRY PI · ROS 2</text>
+    <rect class="box control" x="380" y="110" width="180" height="68"/>
+    <text class="title" x="470" y="140" text-anchor="middle">/cmd_vel</text><text class="small" x="470" y="160" text-anchor="middle">nguồn lệnh duy nhất</text>
+    <rect class="box compute" x="625" y="110" width="230" height="68"/>
+    <text class="title" x="740" y="139" text-anchor="middle">mecanum_base_node</text><text class="small" x="740" y="160" text-anchor="middle">động học bánh · watchdog</text>
+    <path class="edge" d="M270 348C320 348 330 144 377 144"/>
+    <path class="edge" d="M560 144H622"/>
+    <rect class="box compute" x="625" y="250" width="230" height="82"/>
+    <text class="title" x="740" y="281" text-anchor="middle">robot_localization EKF</text>
+    <text class="small" x="740" y="305" text-anchor="middle">wheel odom + BNO055 IMU</text>
+    <path class="edge" d="M740 178V247"/>
+    <text class="edge-label" x="755" y="214">/wheel/odom_raw · /imu/data_raw</text>
+    <rect class="box compute" x="625" y="400" width="230" height="70"/>
+    <text class="title" x="740" y="430" text-anchor="middle">slam_toolbox</text><text class="small" x="740" y="451" text-anchor="middle">/map · TF map → odom</text>
+    <path class="edge" d="M740 332V397"/>
+    <text class="edge-label" x="753" y="369">/odometry/filtered · TF odom → base</text>
+    <rect class="box compute" x="385" y="250" width="185" height="70"/>
+    <text class="title" x="477" y="280" text-anchor="middle">Nav2 tùy chọn</text><text class="small" x="477" y="301" text-anchor="middle">chế độ thay thế</text>
+    <path class="edge dashed" d="M477 247V183"/>
+    <text class="edge-label" x="487" y="224">/cmd_vel</text>
+    <rect class="box neutral" x="385" y="400" width="185" height="70"/>
+    <text class="title" x="477" y="428" text-anchor="middle">SmartWarehouse</text><text class="small" x="477" y="449" text-anchor="middle">V1–V3 · mô phỏng offline</text>
+    <path class="edge dashed" d="M570 435H622"/>
+    <text class="small" x="480" y="492" text-anchor="middle">không kết nối Pi / ROS 2 / ESP32</text>
+
+    <rect class="box hardware" x="1110" y="110" width="235" height="100"/>
+    <text class="title" x="1227" y="144" text-anchor="middle">ESP32 tương thích</text>
+    <text class="label" x="1227" y="168" text-anchor="middle">encoder 4 bánh + BNO055</text>
+    <text class="small" x="1227" y="190" text-anchor="middle">sketch Tier1 · chưa kiểm thử phần cứng</text>
+    <path class="edge" d="M858 138H1107"/>
+    <path class="edge" d="M1107 175H858"/>
+    <text class="edge-label" x="980" y="126" text-anchor="middle">UART → MOTORS,fl,fr,rl,rr</text>
+    <text class="edge-label" x="980" y="160" text-anchor="middle">← TELEM,fl,fr,rl,rr,</text>
+    <text class="edge-label" x="980" y="176" text-anchor="middle">heading,roll,pitch,mode</text>
+    <rect class="box hardware" x="1110" y="400" width="235" height="70"/>
+    <text class="title" x="1227" y="430" text-anchor="middle">RPLIDAR C1</text><text class="small" x="1227" y="451" text-anchor="middle">/scan → SLAM</text>
+    <path class="edge" d="M1110 435H858"/>
+    <text class="edge-label" x="980" y="423" text-anchor="middle">/scan</text>
+    <path class="edge" d="M625 435C560 520 365 520 270 348"/>
+    <text class="edge-label" x="445" y="505" text-anchor="middle">/map · TF map → odom</text>
+
+    <rect class="box hardware" x="55" y="620" width="300" height="82"/>
+    <text class="title" x="205" y="653" text-anchor="middle">UPS monitor + OLED</text>
+    <text class="small" x="205" y="677" text-anchor="middle">tiến trình độc lập · không thuộc ROS</text>
+    <rect class="box neutral" x="390" y="620" width="300" height="82"/>
+    <text class="title" x="540" y="653" text-anchor="middle">SmartWarehouse V1–V3</text>
+    <text class="small" x="540" y="677" text-anchor="middle">mô phỏng desktop offline</text>
+    <rect class="box caution" x="725" y="610" width="580" height="105"/>
+    <text class="title" x="1015" y="644" text-anchor="middle">SCADA kết nối xe · nhánh riêng, tham khảo</text>
+    <text class="label" x="1015" y="670" text-anchor="middle">không xác thực · không khuyến nghị phơi ra mạng</text>
+    <text class="small" x="1015" y="694" text-anchor="middle">backend trong Tier3/robot/scada_backend</text>
+    <text class="small" x="45" y="790">Ghi chú: khối UPS và SCADA tách khỏi luồng ROS 2 chính. Không chạy nhiều publisher cạnh tranh trên /cmd_vel.</text>
+  </svg>
+  </div>
+  <ul>
+    <li>Giao thức UART `MOTORS,...` / `TELEM,...` được dùng bởi base driver và sketch tích hợp <a href="../../Tier1_Windows_GroundStation/Firmware_and_Tools/ESP32_Firmware/robot_wheel_calibration/robot_wheel_calibration.ino">Tier1 ESP32</a>. Bài thử <a href="../../firmware/encoder/robot_4wheel_uart_transport/">CRC transport</a> là giao thức khác. Mã nguồn khớp nhau không chứng minh đã nạp hoặc kiểm thử thiết bị thật.</li>
+    <li><a href="../../Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/">Gói mecanum_base</a> sẽ gồm launch `agv_nav2.launch.py` và `config/nav2_params.yaml` như một chế độ tùy chọn; chọn một nguồn điều khiển cho `/cmd_vel` tại một thời điểm.</li>
+    <li><a href="../../hardware/ups-monitor/">UPS monitor</a> là tiến trình độc lập. SmartWarehouse V1–V3 là mô phỏng offline. SCADA kết nối xe (tham khảo, không xác thực) sẽ ở riêng dưới <a href="../../Tier3_RaspberryPi_Robot/robot/">Tier3/robot/</a><code>scada_backend/</code>; không phơi ra mạng không tin cậy.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "floor_profile_name": "san_gym",
+  "timestamp": "2026-11-02T04:12:35.938227",
+  "status": "CALIBRATED_VERIFIED",
+  "mechanical_invariants": {
+    "half_wheelbase_lx": 0.08,
+    "half_track_ly": 0.095,
+    "wheel_radius": 0.0394,
+    "counts_per_meter": 5173.75,
+    "cpr": 1320.0
+  },
+  "calibrated_parameters": {
+    "linear_correction_factor": 1.229,
+    "strafe_correction_factor": 0.892,
+    "angular_correction_factor": 0.75,
+    "deadband_trans": 12.0,
+    "deadband_strafe": 32.0,
+    "deadband_rot": 24.0
+  },
+  "performance_on_floor": {
+    "measured_speed_m_s": 0.16454691465887783,
+    "wheel_rpm": 39.88089569311776,
+    "linear_error_pct": 21.885496044839808,
+    "strafe_slip_pct": -34.57202449112869,
+    "rotation_accuracy_deg": 13.731588683507141
+  }
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EXAMPLE ONLY. Copy this file to ~/dds/cyclonedds.xml and edit it for your
+  own network. No interface name, peer address or credential is committed here:
+  pick the interface and peers that exist on your machines.
+
+  CycloneDDS normally discovers peers over multicast on a single interface.
+  Pin <NetworkInterface> when a host has several NICs (Wi-Fi, Ethernet, VPN).
+  Use <Peers> only when multicast is unavailable; the address below is an
+  RFC 5737 documentation placeholder, not a machine on this project.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <!-- <Interfaces><NetworkInterface name="wlan0"/></Interfaces> -->
+      <AllowMulticast>true</AllowMulticast>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>20</MaxAutoParticipantIndex>
+      <!-- <Peers><Peer address="192.0.2.10"/></Peers> -->
+    </Discovery>
+  </Domain>
+</CycloneDDS>

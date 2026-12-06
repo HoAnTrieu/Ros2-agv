@@ -7,9 +7,13 @@ from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
     pkg_dir = get_package_share_directory('mecanum_base')
-    urdf_path = '/home/nhomloc/robot/agv.urdf'
+    robot_dir = os.environ.get('AGV_ROBOT_DIR', os.path.expanduser('~/robot'))
+    urdf_path = os.path.join(robot_dir, 'agv.urdf')
+    if not os.path.exists(urdf_path):
+        urdf_path = os.path.join(pkg_dir, 'urdf', 'agv.urdf')
     ekf_config = os.path.join(pkg_dir, 'config', 'ekf.yaml')
-    kinematics_config = '/home/nhomloc/robot/config/kinematics.yaml'
+    config_dir = os.environ.get('AGV_ROBOT_CONFIG_DIR', os.path.join(robot_dir, 'config'))
+    kinematics_config = os.path.join(config_dir, 'kinematics.yaml')
 
     with open(urdf_path, 'r', encoding='utf-8') as f:
         robot_desc = f.read()
@@ -17,7 +21,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'serial_port',
-            default_value='/dev/esp32',
+            default_value=os.environ.get('AGV_SERIAL_DEV', '/dev/esp32'),
             description='Cổng kết nối serial với ESP32'
         ),
 

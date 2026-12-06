@@ -1,0 +1,43 @@
+flowchart LR
+  subgraph MOBILE["Điện thoại · Raspberry Pi"]
+    UI["Giao diện điều khiển"]
+    GATE["PIN + lease điều khiển<br/>STOP / resume rõ ràng<br/>kiểm tra trạng thái & lệnh mới"]
+    BRIDGE["Mobile ROS bridge"]
+    UI --> GATE --> BRIDGE
+  end
+
+  subgraph PI["ROS 2 trên Pi · các chế độ thay thế"]
+    CMD["/cmd_vel"]
+    BASE["mecanum_base_node<br/>động học bánh + watchdog"]
+    EKF["robot_localization EKF<br/>hợp nhất wheel odom + IMU"]
+    SLAM["slam_toolbox"]
+    NAV["Nav2 tùy chọn<br/>chế độ điều hướng khác"]
+    BRIDGE --> CMD --> BASE
+    BASE -->|" /wheel/odom_raw<br/>/imu/data_raw "| EKF
+    EKF -->|"/odometry/filtered · TF odom → base"| SLAM
+    NAV -.->|"/cmd_vel · dùng thay nguồn điều khiển khác"| CMD
+  end
+
+  ESP["Sketch ESP32 khớp giao thức<br/>encoder 4 bánh + BNO055 IMU"]
+  BASE <-->|"UART · MOTORS,fl,fr,rl,rr<br/>TELEM,fl,fr,rl,rr,heading,roll,pitch,mode"| ESP
+
+  LIDAR["RPLIDAR C1"]
+  LIDAR -->|"/scan"| SLAM
+  SLAM -->|"/map · TF map → odom"| BRIDGE
+
+  UPS["UPS monitor + OLED<br/>tiến trình độc lập"]
+
+  SCADASIM["SmartWarehouse V1–V3<br/>mô phỏng offline"]
+  PROD["SCADA kết nối xe · tham khảo<br/>không xác thực"]
+
+  classDef control fill:#e7f2ff,stroke:#2463a6,color:#12345a,stroke-width:2px;
+  classDef compute fill:#e9f8f2,stroke:#238064,color:#123d34,stroke-width:2px;
+  classDef hardware fill:#fff3dd,stroke:#b87516,color:#5b3a08,stroke-width:2px;
+  classDef caution fill:#fff0ee,stroke:#b5473c,color:#61221d,stroke-width:2px;
+  class UI,GATE,BRIDGE,CMD control;
+  class BASE,EKF,SLAM,NAV compute;
+  class ESP,LIDAR,UPS hardware;
+  class PROD caution;
+  style PI fill:#f8fbff,stroke:#6683a6,stroke-dasharray:6 4
+  style MOBILE fill:#f7fbff,stroke:#6683a6,stroke-dasharray:6 4
+  style SCADASIM fill:#f3f5f7,stroke:#6f7c89,color:#39434d

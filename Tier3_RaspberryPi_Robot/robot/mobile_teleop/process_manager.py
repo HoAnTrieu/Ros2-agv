@@ -257,11 +257,12 @@ class ProcessManager:
 
             ros_env = (
                 "source /opt/ros/humble/setup.bash && "
-                "source /home/nhomloc/ros2_ws/install/setup.bash && "
+                "source $HOME/ros2_ws/install/setup.bash && "
                 "export ROS_DOMAIN_ID=42 && "
-                "export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp && "
-                "export CYCLONEDDS_URI=file:///home/nhomloc/dds/cyclonedds.xml"
+                "export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp"
             )
+            if os.path.exists(os.path.expanduser("~/dds/cyclonedds.xml")):
+                ros_env += " && export CYCLONEDDS_URI=file://$HOME/dds/cyclonedds.xml"
 
             launch_cmd = ""
             if target_mode == "manual":

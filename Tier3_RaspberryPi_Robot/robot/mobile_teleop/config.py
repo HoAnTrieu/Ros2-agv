@@ -16,8 +16,8 @@ class MobileTeleopConfig:
     pin: Optional[str] = None
     pin_file_path: Optional[str] = None
     controller_profiles_path: Optional[str] = None
-    maps_directory: str = '/home/nhomloc/ros2_ws/maps'
-    maps_backup_directory: str = '/home/nhomloc/maps'
+    maps_directory: str = os.path.join(os.path.expanduser('~'), 'ros2_ws', 'maps')
+    maps_backup_directory: str = os.path.join(os.path.expanduser('~'), 'maps')
     session_cookie_name: str = "agv_session"
     audio_dir: str = "/tmp/agv_audio"
     dry_run: bool = False

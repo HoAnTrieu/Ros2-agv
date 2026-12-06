@@ -216,8 +216,9 @@ class MobileRosBridge:
 
     def _start_ros(self) -> None:
         try:
-            if os.path.exists("/home/nhomloc/dds/cyclonedds.xml"):
-                os.environ.setdefault("CYCLONEDDS_URI", "file:///home/nhomloc/dds/cyclonedds.xml")
+            dds_path = os.path.expanduser("~/dds/cyclonedds.xml")
+            if "CYCLONEDDS_URI" not in os.environ and os.path.exists(dds_path):
+                os.environ.setdefault("CYCLONEDDS_URI", "file://" + dds_path)
             os.environ.setdefault("ROS_DOMAIN_ID", "42")
             os.environ.setdefault("RMW_IMPLEMENTATION", "rmw_cyclonedds_cpp")
 

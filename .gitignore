@@ -17,3 +17,15 @@ pin
 controller-profiles.json
 cyclonedds.xml
 /Tier3_RaspberryPi_Robot/ros2_ws/maps/
+keys/
+known_hosts*
+id_ed25519*
+id_rsa*
+*.db
+*.sqlite*
+*.elf
+*.bin
+*.hex
+*.zip
+*.rar
+/.superpowers/

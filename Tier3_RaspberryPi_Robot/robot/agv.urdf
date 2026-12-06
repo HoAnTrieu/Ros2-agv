@@ -44,7 +44,7 @@
     <visual>
       <origin xyz="0 0 -0.04" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="file:///home/nhomloc/robot/agv_chassis.stl"/>
+        <mesh filename="package://mecanum_base/urdf/agv_chassis.stl"/>
       </geometry>
       <material name="chassis_white"/>
     </visual>

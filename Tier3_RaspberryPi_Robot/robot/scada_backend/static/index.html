@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AGV Mecanum - Cyber SCADA Ground Station</title>
+  <link rel="stylesheet" href="/static/css/scada_theme.css">
+  <link rel="stylesheet" href="/static/css/responsive.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- TOP STATUS BAR -->
+  <header class="top-bar">
+    <div class="brand-section">
+      <div class="brand-logo">
+        <span>⚡ MECANUM SCADA</span>
+      </div>
+      <span class="badge-tag">ROS 2 HUMBLE</span>
+      <span class="badge-tag hide-mobile">RPI 4</span>
+    </div>
+
+    <!-- TABS -->
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-target="viewOperation">🎮 VẬN HÀNH</button>
+      <button class="tab-btn" data-target="viewWarehouse">📦 QUẢN LÝ KHO</button>
+      <button class="tab-btn" data-target="viewCommissioning">⚡ CẤU HÌNH KHO</button>
+      <button class="tab-btn" data-target="viewReports">📊 BÁO CÁO</button>
+    </nav>
+
+    <!-- STATUS INDICATORS & E-STOP -->
+    <div class="status-pills">
+      <div class="pill-card">
+        <div class="pill-indicator" id="wsStatusIndicator"></div>
+        <span id="wsStatusText" style="font-weight: 700; font-family: var(--font-mono);">CONNECTING</span>
+      </div>
+
+      <div class="pill-card hide-mobile">
+        <span style="color: var(--text-dim);">SÀN:</span>
+        <b id="topFloorProfile" style="color: var(--accent-amber);">san_gym</b>
+      </div>
+
+      <div class="pill-card">
+        <span style="color: var(--text-dim);">PIN:</span>
+        <b id="vbatVal" style="color: var(--accent-green); font-family: var(--font-mono);">12.2V</b>
+      </div>
+
+      <!-- GAMEPAD BADGE -->
+      <div class="pill-card hide-mobile" id="gamepadPill" style="display:none; border-color: var(--accent-green);">
+        <span class="pill-indicator" style="background:var(--accent-green); box-shadow:0 0 6px var(--accent-green);"></span>
+        <b style="color: var(--accent-green); font-size: 0.72rem;">🎮 TAY CẦM</b>
+      </div>
+
+      <!-- TOGGLE VIRTUAL DPAD -->
+      <button class="scada-btn" id="btnToggleDpad" style="font-size: 0.72rem; padding: 4px 10px;" title="Bật/Tắt hiển thị tay lái ảo trên màn hình">
+        🕹️ TAY LÁI: <span id="dpadStateText" style="color:var(--accent-cyan); font-weight:700;">BẬT</span>
+      </button>
+
+      <button class="btn-estop" id="btnEstop">
+        <span>🛑</span> E-STOP
+      </button>
+    </div>
+  </header>
+
+  <!-- FLOATING ALERTS (E-STOP & LOW BATTERY) -->
+  <div id="estopBanner" style="display:none; background: rgba(239, 68, 68, 0.95); padding: 8px 16px; justify-content: space-between; align-items: center; z-index: 999; border-bottom: 2px solid #fff;">
+    <b style="color: #fff; font-size: 0.9rem;">⚠️ HỆ THỐNG ĐANG DỪNG KHẨN CẤP (EMERGENCY STOP ENGAGED) - BÁNH XE ĐÃ NGẮT HOÀN TOÀN</b>
+    <button class="scada-btn" id="btnResetEstop" style="background:#fff; color:#ef4444; border:none; padding:4px 12px; font-weight:800;">KHÔI PHỤC HOẠT ĐỘNG</button>
+  </div>
+
+  <div id="lowBatWarning" style="display:none; background: rgba(245, 158, 11, 0.95); padding: 6px 16px; text-align: center; color: #000; font-weight: bold; font-size: 0.85rem; z-index: 998;">
+    ⚡ CẢNH BÁO PIN YẾU (&lt; 10.8V) - AGV ĐANG KÍCH HOẠT AUTO-DOCKING VỀ TRẠM SẠC
+  </div>
+
+  <!-- MAIN MULTI-VIEW WORKSPACE -->
+  <main class="scada-main-container">
+
+    <!-- TAB 1: COCKPIT / VẬN HÀNH CHÍNH -->
+    <section class="view-panel active" id="viewOperation">
+      <div class="desktop-3col-layout">
+
+        <!-- CỘT TRÁI: KHO HÀNG & ĐIỀU PHỐI (CLO2) -->
+        <aside class="col-left">
+          <div class="scada-card" style="flex: 1.1;">
+            <div class="scada-card-header">
+              <span>📦 MA TRẬN KỆ HÀNG (RACKS)</span>
+              <button class="scada-btn scada-btn-success" id="btnAutoInbound" style="font-size: 0.72rem; padding: 2px 8px;">
+                ⚡ Gán Ô Tối Ưu
+              </button>
+            </div>
+            <div class="scada-card-body">
+              <div class="racks-matrix-grid" id="racksMatrixGrid">
+                <!-- Racks injected dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="scada-card" style="flex: 0.9;">
+            <div class="scada-card-header">
+              <span>📋 NHIỆM VỤ ĐIỀU PHỐI</span>
+            </div>
+            <div class="scada-card-body" id="activeMissionBox" style="font-size: 0.78rem; color: var(--text-muted);">
+              <div style="background: rgba(255,255,255,0.02); padding: 8px; border-radius: 6px; margin-bottom: 6px; border-left: 3px solid var(--accent-cyan);">
+                <b>Đơn gần nhất:</b> <span id="activeMissionTitle">Chưa có đơn</span><br>
+                <span id="activeMissionDetail">Vị trí: -- | Pallet: --</span>
+              </div>
+              <div style="background: rgba(255,255,255,0.02); padding: 8px; border-radius: 6px; border-left: 3px solid var(--accent-green);">
+                <b>Trạng thái:</b> <span id="activeMissionStatus" style="color: var(--accent-green);">SẴN SÀNG NHẬN LỆNH</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- CỘT GIỮA: BẢN ĐỒ 2D + CAMERA HUD + DIGITAL TWIN X-Y-Z -->
+        <section class="col-center">
+          <!-- 2D Interactive Canvas Map Toolbar -->
+          <div class="map-toolbar" style="display: flex; gap: 6px; align-items: center; background: rgba(13,21,39,0.92); border: 1px solid var(--border-color); border-bottom: none; border-radius: 8px 8px 0 0; padding: 6px 10px; flex-wrap: wrap; z-index: 12;">
+            <button class="scada-btn" id="btnToolPoseEstimate" style="padding: 4px 8px; font-size: 0.72rem; border-color: #f59e0b; color: #f59e0b; background: rgba(245, 158, 11, 0.1);" title="Căn chỉnh vị trí xe khi AMCL lệch (giống RViz2)">
+              📍 2D Pose Estimate
+            </button>
+            <button class="scada-btn scada-btn-success" id="btnToolNavGoal" style="padding: 4px 8px; font-size: 0.72rem;" title="Chế độ đặt đích Nav2">
+              🎯 2D Nav Goal
+            </button>
+            <div style="height: 16px; width: 1px; background: rgba(255,255,255,0.15); margin: 0 2px;"></div>
+            <button class="scada-btn" id="btnRotateMapLeft" style="padding: 4px 8px; font-size: 0.72rem;" title="Xoay trái 90 độ">
+              ↺ Xoay -90°
+            </button>
+            <button class="scada-btn" id="btnRotateMapRight" style="padding: 4px 8px; font-size: 0.72rem;" title="Xoay phải 90 độ">
+              ↻ Xoay +90°
+            </button>
+            <button class="scada-btn" id="btnResetMapRotation" style="padding: 4px 8px; font-size: 0.72rem;" title="Khôi phục góc xoay về 0°">
+              🎯 0° Reset
+            </button>
+            <div style="height: 16px; width: 1px; background: rgba(255,255,255,0.15); margin: 0 2px;"></div>
+            <button class="scada-btn" id="btnToggleLiveMap" style="padding: 4px 8px; font-size: 0.72rem;" title="Hiển thị Occupancy Grid SLAM theo thời gian thực">
+              📡 Live SLAM
+            </button>
+            <button class="scada-btn" id="btnFitMap" style="padding: 4px 8px; font-size: 0.72rem;" title="Thu phóng vừa khung nhìn canvas">
+              🔍 Vừa Khung
+            </button>
+          </div>
+
+          <!-- 2D Interactive Canvas Map -->
+          <div class="map-container" style="border-top-left-radius: 0; border-top-right-radius: 0;">
+            <canvas id="mapCanvas"></canvas>
+            <!-- Tip overlay -->
+            <div style="position: absolute; top: 10px; left: 10px; background: rgba(13,21,39,0.85); border: 1px solid var(--border-color); padding: 4px 8px; border-radius: 4px; font-size: 0.7rem; color: var(--accent-cyan); z-index: 10;">
+              🖱️ Chuột phải hoặc chạm 2 lần trên map: Giao điểm đến Nav2 (Touch-to-Go)
+            </div>
+
+            <!-- Virtual Mecanum D-Pad (Anchored over Map corner, completely free from Digital Twin!) -->
+            <div class="mecanum-dpad-container" id="dpadContainer">
+              <!-- Injected by mecanum_dpad.js -->
+            </div>
+          </div>
+
+          <!-- Bottom row: Live Camera & Digital Twin X-Y-Z -->
+          <div class="center-bottom-row">
+            <!-- Camera Feed -->
+            <div class="camera-feed-box">
+              <div style="position: absolute; top: 4px; left: 8px; z-index: 10; font-size: 0.65rem; color: var(--accent-cyan); font-weight: bold; background: rgba(0,0,0,0.6); padding: 1px 6px; border-radius: 3px;">
+                📹 LIVE CAMERA V4L2
+              </div>
+              <img id="cameraFeed" src="/video/stream" alt="Live Camera Stream">
+            </div>
+
+            <!-- Digital Twin X-Y-Z Mechanism Animation -->
+            <div class="digital-twin-box">
+              <div style="position: absolute; top: 4px; left: 8px; z-index: 10; font-size: 0.65rem; color: #ff9f0a; font-weight: bold; background: rgba(0,0,0,0.6); padding: 1px 6px; border-radius: 3px;">
+                🏗️ DIGITAL TWIN X-Y-Z
+              </div>
+              <canvas id="twinCanvas" style="width: 100%; height: 100%; display: block;"></canvas>
+              <!-- Control Overlay -->
+              <div style="position: absolute; top: 4px; right: 6px; display: flex; gap: 4px; z-index: 10;">
+                <button class="scada-btn" id="btnTwinLiftUp" style="padding: 2px 6px; font-size: 0.65rem;">▲ Nâng</button>
+                <button class="scada-btn" id="btnTwinLiftDown" style="padding: 2px 6px; font-size: 0.65rem;">▼ Hạ</button>
+                <button class="scada-btn" id="btnTwinClamp" style="padding: 2px 6px; font-size: 0.65rem;">🔒 Kẹp</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mobile Quick Action Bar -->
+          <div class="mobile-quick-bar">
+            <button class="scada-btn scada-btn-success" id="quickDockBtn">⚡ Về Sạc</button>
+            <button class="scada-btn" id="btnQuickInboundStation">📥 Trạm Nhập</button>
+          </div>
+        </section>
+
+        <!-- CỘT PHẢI: TELEMETRY & PHẦN CỨNG XE -->
+        <aside class="col-right">
+          <!-- Động học xe -->
+          <div class="scada-card">
+            <div class="scada-card-header">
+              <span>🏎️ ĐỘNG HỌC XE (KINEMATICS)</span>
+              <span id="navStatusVal" style="font-size: 0.7rem; color: var(--accent-cyan);">IDLE</span>
+            </div>
+            <div class="scada-card-body">
+              <div class="metric-grid">
+                <div class="metric-item">
+                  <div class="metric-label">Vận Tốc Tiến Vx</div>
+                  <div class="metric-value"><span id="vxVal">0.00</span><span class="metric-unit">m/s</span></div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-label">Vận Tốc Ngang Vy</div>
+                  <div class="metric-value"><span id="vyVal">0.00</span><span class="metric-unit">m/s</span></div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-label">Vận Tốc Xoay Wz</div>
+                  <div class="metric-value"><span id="wzVal">0.00</span><span class="metric-unit">rad/s</span></div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-label">Góc Định Hướng Yaw</div>
+                  <div class="metric-value"><span id="imuYawVal">0.0°</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RPM 4 Bánh Mecanum -->
+          <div class="scada-card">
+            <div class="scada-card-header">
+              <span>⚙️ TỐC ĐỘ 4 BÁNH MECANUM</span>
+            </div>
+            <div class="scada-card-body">
+              <div class="rpm-chassis-grid">
+                <div class="wheel-node">
+                  <div class="wheel-title">TRƯỚC TRÁI (FL)</div>
+                  <div class="wheel-speed" id="rpmFL">0</div>
+                </div>
+                <div class="wheel-node">
+                  <div class="wheel-title">TRƯỚC PHẢI (FR)</div>
+                  <div class="wheel-speed" id="rpmFR">0</div>
+                </div>
+                <div class="wheel-node">
+                  <div class="wheel-title">SAU TRÁI (RL)</div>
+                  <div class="wheel-speed" id="rpmRL">0</div>
+                </div>
+                <div class="wheel-node">
+                  <div class="wheel-title">SAU PHẢI (RR)</div>
+                  <div class="wheel-speed" id="rpmRR">0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cảm Biến An Toàn LiDAR -->
+          <div class="scada-card">
+            <div class="scada-card-header">
+              <span>📡 CẢM BIẾN AN TOÀN (LIDAR)</span>
+            </div>
+            <div class="scada-card-body">
+              <div class="metric-item">
+                <div class="metric-label">Vật cản gần nhất (RPLIDAR C1)</div>
+                <div class="metric-value"><span id="lidarDistVal">1.45m</span> <span class="metric-unit">[AN TOÀN]</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trung Tâm Điều Khiển Tay Lái & Gamepad -->
+          <div class="scada-card" style="border: 1px solid rgba(0, 240, 255, 0.4);">
+            <div class="scada-card-header">
+              <span style="color: var(--accent-cyan);">🕹️ TRUNG TÂM TAY LÁI & GAMEPAD</span>
+            </div>
+            <div class="scada-card-body" style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="font-size: 0.72rem; color: var(--text-dim);">
+                🎮 <b>Phần cứng Pi:</b> Sony DualShock 4 <code>(/dev/input/js0)</code><br>
+                ⌨️ <b>Bàn phím PC:</b> <code>[W/S]</code> Tiến/Lùi, <code>[A/D]</code> Dạt ngang, <code>[Q/E]</code> Xoay
+              </div>
+
+              <!-- SPEED MULTIPLIER SELECTOR -->
+              <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-color); margin: 2px 0;">
+                <span style="font-size: 0.72rem; font-weight: bold; color: var(--accent-cyan);">⚡ CÔNG SUẤT:</span>
+                <div style="display: flex; gap: 4px;">
+                  <button class="scada-btn speed-btn" id="btnSpeedTurtle" data-speed="0.15" data-scale="0.6" style="padding: 3px 8px; font-size: 0.70rem;" title="0.15 m/s - Vận tốc chậm, mô-men cao">🐢 0.15</button>
+                  <button class="scada-btn speed-btn scada-btn-success" id="btnSpeedNormal" data-speed="0.28" data-scale="1.0" style="padding: 3px 8px; font-size: 0.70rem;" title="0.28 m/s - Tốc độ chuẩn">⚡ Chuẩn</button>
+                  <button class="scada-btn speed-btn" id="btnSpeedTurbo" data-speed="0.42" data-scale="1.5" style="padding: 3px 8px; font-size: 0.70rem; border-color: #ef4444; color: #ef4444;" title="0.42 m/s - Vượt sàn nhám tải nặng">🚀 Turbo</button>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button class="scada-btn scada-btn-success" id="btnStartManualTeleop" style="flex: 1; min-width: 140px;">
+                  🕹️ Bật Driver Base + Gamepad
+                </button>
+                <button class="scada-btn" id="btnTestDriveChassis" style="flex: 1; min-width: 140px; background: rgba(0, 240, 255, 0.15); border-color: var(--accent-cyan); color: var(--accent-cyan);">
+                  ⚡ Test Tay Lái 4 Bánh
+                </button>
+              </div>
+
+              <!-- Quick Launch ROS 2 Stacks -->
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button class="scada-btn" id="btnLaunchNav2Quick" style="flex: 1; min-width: 140px; border-color: var(--accent-purple); color: #c084fc; background: rgba(192, 132, 252, 0.15); font-weight: bold;" title="Chạy Nav2 Autonomous Navigation với Map đang nạp">
+                  🚀 Chạy Nav2 Tự Hành
+                </button>
+                <button class="scada-btn" id="btnLaunchSlamQuick" style="flex: 1; min-width: 140px; border-color: #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.1);" title="Bật SLAM Toolbox để quét bản đồ mới theo thời gian thực">
+                  📡 Bật SLAM Quét Map
+                </button>
+              </div>
+
+              <button class="scada-btn" id="btnStopRosStackOp" style="width: 100%; border-color: #ef4444; color: #ef4444; background: rgba(239, 68, 68, 0.1);">
+                🛑 Dừng Toàn Bộ Stack ROS 2
+              </button>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- TAB 2: QUẢN LÝ KHO (CLO2) -->
+    <section class="view-panel" id="viewWarehouse" style="padding: 18px; flex-direction: column; gap: 14px; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <h2>📦 HỆ THỐNG QUẢN LÝ KHO HÀNG (WMS SQLITE)</h2>
+        <div style="display: flex; gap: 8px;">
+          <a href="/api/reports/excel" target="_blank" class="scada-btn scada-btn-success">📥 Xuất Báo Cáo Excel (.xlsx)</a>
+          <a href="/api/reports/html" target="_blank" class="scada-btn">🌐 Xem Báo Cáo HTML</a>
+        </div>
+      </div>
+
+      <!-- SEARCH & RACKS INVENTORY CARD -->
+      <div class="scada-card">
+        <div class="scada-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <span>📦 MA TRẬN Ô KỆ & VẬT TƯ LƯU KHO</span>
+          <button class="scada-btn" id="btnRefreshRacksTable" style="font-size: 0.72rem; padding: 2px 8px;">🔄 Làm Mới Kệ</button>
+        </div>
+        <div class="scada-card-body">
+          <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 12px;">
+            Hệ thống tự động đồng bộ theo thời gian thực giữa CSDL SQLite cục bộ và hoạt động bốc xếp của AGV Mecanum.
+          </p>
+          <div style="display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;">
+            <input type="text" id="inputSearchWarehouse" class="scada-input" placeholder="Mã pallet / Tên kiện hàng / Mã kệ..." style="width: 280px;">
+            <button class="scada-btn" id="btnSearchWarehouse">🔍 Lọc Tìm</button>
+            <button class="scada-btn" id="btnResetSearchWarehouse">🔄 Đặt Lại</button>
+            <button class="scada-btn scada-btn-success" id="btnCreateOrderManual">➕ Tạo Lệnh Xuất/Nhập</button>
+          </div>
+
+          <!-- TABLE: RACKS & INVENTORY -->
+          <div style="overflow-x: auto;">
+            <table class="scada-table" style="width: 100%;">
+              <thead>
+                <tr>
+                  <th>Mã Kệ</th>
+                  <th>Tọa Độ X / Y</th>
+                  <th>Góc Yaw</th>
+                  <th>Trạng Thái</th>
+                  <th>Kiện Hàng / Pallet</th>
+                  <th style="text-align: right;">Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="warehouseRacksTableBody">
+                <!-- Populated dynamically by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVE ORDERS QUEUE CARD -->
+      <div class="scada-card">
+        <div class="scada-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+          <span>📋 DANH SÁCH LỆNH XUẤT / NHẬP KHO</span>
+          <button class="scada-btn" id="btnRefreshOrders" style="font-size: 0.72rem; padding: 2px 8px;">🔄 Làm Mới Đơn</button>
+        </div>
+        <div class="scada-card-body">
+          <div style="overflow-x: auto;">
+            <table class="scada-table" style="width: 100%;">
+              <thead>
+                <tr>
+                  <th>Mã Đơn</th>
+                  <th>Loại Lệnh</th>
+                  <th>Kệ Đích</th>
+                  <th>Mã Kiện</th>
+                  <th>Trạng Thái</th>
+                  <th>Thời Gian Tạo</th>
+                  <th style="text-align: right;">Hành Động</th>
+                </tr>
+              </thead>
+              <tbody id="warehouseOrdersTableBody">
+                <!-- Populated dynamically by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CẤU HÌNH KHO MODULAR (SETUP KHÔNG ÉP BUỘC TUẦN TỰ) -->
+    <section class="view-panel" id="viewCommissioning" style="padding: 18px; flex-direction: column; gap: 14px; overflow-y: auto;">
+      <!-- THANH NẠP NHANH TRONG 1 GIÂY -->
+      <div class="scada-card" style="border: 1px solid var(--accent-cyan); background: rgba(0, 240, 255, 0.05);">
+        <div class="scada-card-body" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <b style="font-size: 0.95rem; color: var(--accent-cyan);">⚡ Nạp Nhanh Bản Đồ & Cấu Hình Kho (1-Click Load)</b>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">Tự động nạp đồng bộ Map ROS 2 Humble + Tọa độ Trạm Sạc trong 1 giây mà không cần setup lại.</div>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select class="scada-select" id="selectWarehouseProfile" style="width: 250px;">
+              <!-- Populated dynamically by app.js from /api/maps -->
+            </select>
+            <button class="scada-btn scada-btn-success" id="btnQuickLoadProfile">⚡ Nạp & Xem Ngay (1s)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 MODULE ĐỘC LẬP -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">
+        <!-- Module 1: Sàn & Auto Calib -->
+        <div class="scada-card">
+          <div class="scada-card-header"><span style="color: #ff9f0a;">📐 1. Profile Mặt Sàn & Calibrator</span></div>
+          <div class="scada-card-body">
+            <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px;">Hệ số ma sát trượt bánh Mecanum theo loại mặt sàn.</p>
+            <select class="scada-select" id="selectFloorProfile" style="width: 100%; margin-bottom: 8px;">
+              <option value="san_gym" selected>Sàn Gym / Thảm Nỉ (Profile: san_gym)</option>
+              <option value="san_gach">Sàn Gạch Men (Profile: san_gach)</option>
+              <option value="san_be_tong">Sàn Bê Tông Phẳng (Profile: san_be_tong)</option>
+              <option value="san_moi">Sàn Mới Đang Khảo Sát (Profile: san_moi)</option>
+            </select>
+            <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+              <button class="scada-btn" id="btnApplyFloor" style="flex: 1;">Áp Dụng Profile</button>
+              <button class="scada-btn scada-btn-success" id="btnRunAutoFloorCalib" style="flex: 1.2;" title="Tự động tiến/lùi, dạt ngang để đo hệ số trượt và deadband">📐 Auto Calib Sàn</button>
+            </div>
+            <button class="scada-btn" id="btnRunNetworkEkfTune" style="width: 100%; font-size: 0.72rem; border-color: var(--accent-cyan); color: var(--accent-cyan); background: rgba(0, 240, 255, 0.08);" title="Đo độ trễ RTT mạng và tự động cân chỉnh EKF Offset cho RViz2">📶 Calib Mạng & EKF (tune_network_ekf)</button>
+          </div>
+        </div>
+
+        <!-- Module 2: Map SLAM & Quản Lý Bản Đồ Thật -->
+        <div class="scada-card" style="border: 1px solid rgba(0, 240, 255, 0.3);">
+          <div class="scada-card-header"><span style="color: var(--accent-cyan);">🗺️ 2. Quản Lý & Nạp Bản Đồ ROS 2 Thật</span></div>
+          <div class="scada-card-body" style="display: flex; flex-direction: column; gap: 8px;">
+            <label style="font-size: 0.75rem; color: var(--text-dim);">Chọn file bản đồ trong robot (thư mục maps):</label>
+            <select class="scada-select" id="selectMapProfile" style="width: 100%;">
+              <!-- Injected by app.js from /api/maps -->
+            </select>
+
+            <!-- Map Preview Frame -->
+            <div style="width: 100%; height: 130px; background: #070b15; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative;">
+              <img id="mapPreviewImg" src="/api/map/image" alt="Xem trước bản đồ" style="width: 100%; height: 100%; object-fit: contain;">
+              <div id="mapPreviewMeta" style="position: absolute; bottom: 4px; left: 8px; font-size: 0.65rem; color: var(--accent-cyan); background: rgba(0,0,0,0.7); padding: 1px 6px; border-radius: 3px;">
+                Đang tải thông số map...
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 6px; margin-top: 4px;">
+              <button class="scada-btn scada-btn-success" id="btnLoadMapToCanvas" style="flex: 1;">🗺️ Nạp Lên Bản Đồ SCADA</button>
+              <button class="scada-btn" id="btnLaunchNav2WithMap" style="flex: 1;">⚡ Chạy Nav2 Map Này</button>
+            </div>
+            <button class="scada-btn" id="btnStartSlamToolbox" style="width: 100%; margin-top: 2px; font-size: 0.75rem;">📡 Bật SLAM Quét Bản Đồ Mới</button>
+
+            <!-- LƯU BẢN ĐỒ SLAM MỚI -->
+            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.12); display: flex; flex-direction: column; gap: 6px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.74rem; font-weight: bold; color: var(--accent-cyan);">💾 LƯU BẢN ĐỒ SLAM MỚI</span>
+                <span id="saveMapStatusBadge" style="font-size: 0.65rem; color: var(--text-dim); background: rgba(255,255,255,0.05); padding: 1px 6px; border-radius: 4px;">SẴN SÀNG</span>
+              </div>
+              <div style="display: flex; gap: 6px;">
+                <input type="text" id="inputNewMapName" class="scada-input" placeholder="kho_chinh_2026" style="flex: 1; font-size: 0.75rem; padding: 4px 8px;">
+                <button class="scada-btn scada-btn-success" id="btnSaveNewMap" style="font-size: 0.74rem; padding: 4px 10px; white-space: nowrap;">
+                  💾 Lưu Bản Đồ SLAM
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Module 3: Tọa Độ Trạm & Kệ -->
+        <div class="scada-card">
+          <div class="scada-card-header"><span style="color: var(--accent-green);">📍 3. Điểm Đích & Trạm Sạc</span></div>
+          <div class="scada-card-body">
+            <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px;">Chỉnh sửa vị trí Dock Sạc, Kệ hàng mà không cần quét lại map.</p>
+            <button class="scada-btn" id="btnSetDockCurrentPose" style="width: 100%; margin-bottom: 6px;">Lấy Vị Trí Xe Hiện Tại Làm Dock</button>
+            <button class="scada-btn" id="btnResetAllRacks" style="width: 100%;">Khôi Phục 4 Kệ Chuẩn (A1, A2, B1, B2)</button>
+          </div>
+        </div>
+
+        <!-- Module 4: Test Nav2 -->
+        <div class="scada-card">
+          <div class="scada-card-header"><span style="color: var(--accent-purple);">🎯 4. Kiểm Thử Dẫn Đường</span></div>
+          <div class="scada-card-body">
+            <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px;">Giao thử 1 điểm test tự hành và đo sai số dừng tại dock sạc.</p>
+            <button class="scada-btn" id="btnTestNav2Dock" style="width: 100%;">Chạy Test Nav2 Docking</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TMUX LIVE TERMINAL CONSOLE & DEBUG VIEW -->
+      <div class="scada-card" style="border: 1px solid rgba(0, 240, 255, 0.4); margin-top: 6px;">
+        <div class="scada-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="color: var(--accent-cyan); font-weight: bold;">📟 TMUX TERMINAL LOGS & DEBUG TRỰC TIẾP</span>
+            <span id="tmuxActiveSessionBadge" style="font-size: 0.70rem; background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid #10b981; padding: 2px 8px; border-radius: 12px;">IDLE</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select class="scada-select" id="selectTmuxSession" style="font-size: 0.75rem; padding: 3px 8px; width: 170px;">
+              <option value="auto">Tự động bắt active</option>
+              <option value="agv_mapping">agv_mapping (SLAM)</option>
+              <option value="agv_nav2">agv_nav2 (Nav2)</option>
+              <option value="agv_teleop">agv_teleop (Gamepad)</option>
+              <option value="agv_calib">agv_calib (Auto Calib Sàn)</option>
+              <option value="agv_ekf_tune">agv_ekf_tune (EKF & Network)</option>
+            </select>
+            <button class="scada-btn" id="btnRefreshTmuxLogs" style="font-size: 0.75rem; padding: 4px 10px;">🔄 Làm Mới Log</button>
+            <button class="scada-btn" id="btnStopTmuxStack" style="font-size: 0.75rem; padding: 4px 10px; border-color: #ef4444; color: #ef4444; background: rgba(239, 68, 68, 0.1);">🛑 Dừng Stack</button>
+          </div>
+        </div>
+        <div class="scada-card-body" style="padding: 10px;">
+          <pre id="tmuxTerminalOutput" style="background: #030712; color: #00f0ff; font-family: 'JetBrains Mono', monospace; font-size: 0.73rem; line-height: 1.4; padding: 12px; border-radius: 6px; height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; border: 1px solid rgba(255, 255, 255, 0.08); margin: 0;">Đang kết nối TMUX Supervisor trên Raspberry Pi 4...</pre>
+          <div style="margin-top: 8px; font-size: 0.70rem; color: var(--text-muted); display: flex; justify-content: space-between; flex-wrap: wrap;">
+            <span>💡 <b>SSH Pi 4 Terminal:</b> Gõ <code>tmux attach -t agv_mapping</code> hoặc <code>tmux attach -t agv_nav2</code> để xem trực tiếp full TUI.</span>
+            <span>⚡ Tự động cập nhật mỗi 3s</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BÁO CÁO (PANDAS & EXCEL - CLO4) -->
+    <section class="view-panel" id="viewReports" style="padding: 18px; flex-direction: column; gap: 14px; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <h2>📊 BÁO CÁO HIỆU SUẤT VẬN HÀNH AGV MECANUM</h2>
+        <div style="display: flex; gap: 8px;">
+          <a href="/api/reports/excel" target="_blank" class="scada-btn scada-btn-success" style="font-size: 0.85rem; padding: 8px 16px;">
+            📥 TẢI FILE EXCEL (.XLSX)
+          </a>
+          <a href="/api/reports/html" target="_blank" class="scada-btn" style="font-size: 0.85rem; padding: 8px 16px;">
+            🌐 XEM TRANG BÁO CÁO HTML
+          </a>
+          <button class="scada-btn" id="btnRefreshReports" style="font-size: 0.85rem; padding: 8px 14px;">🔄 Làm Mới</button>
+        </div>
+      </div>
+
+      <!-- KPI METRIC CARDS -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+        <div class="scada-card" style="padding: 14px; border-left: 4px solid var(--accent-cyan);">
+          <div style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase;">Tổng Đơn Hàng</div>
+          <div style="font-size: 1.8rem; font-weight: 800; color: #fff; font-family: var(--font-mono);" id="kpiTotalOrders">0</div>
+          <div style="font-size: 0.72rem; color: var(--accent-cyan);">Đã tiếp nhận vào CSDL</div>
+        </div>
+        <div class="scada-card" style="padding: 14px; border-left: 4px solid var(--accent-green);">
+          <div style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase;">Đơn Hoàn Tất</div>
+          <div style="font-size: 1.8rem; font-weight: 800; color: var(--accent-green); font-family: var(--font-mono);" id="kpiCompletedOrders">0</div>
+          <div style="font-size: 0.72rem; color: var(--text-muted);" id="kpiCompletionRate">Tỷ lệ: 0.0%</div>
+        </div>
+        <div class="scada-card" style="padding: 14px; border-left: 4px solid var(--accent-amber);">
+          <div style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase;">Lấp Đầy Kho</div>
+          <div style="font-size: 1.8rem; font-weight: 800; color: var(--accent-amber); font-family: var(--font-mono);" id="kpiUtilizationRate">0.0%</div>
+          <div style="font-size: 0.72rem; color: var(--text-muted);" id="kpiRacksOccupied">0 / 4 Kệ</div>
+        </div>
+        <div class="scada-card" style="padding: 14px; border-left: 4px solid var(--accent-purple);">
+          <div style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase;">Tổng Quãng Đường</div>
+          <div style="font-size: 1.8rem; font-weight: 800; color: #c084fc; font-family: var(--font-mono);"><span id="kpiTotalDist">0.00</span> <span style="font-size: 1rem;">m</span></div>
+          <div style="font-size: 0.72rem; color: var(--text-muted);">Hành trình di chuyển AGV</div>
+        </div>
+      </div>
+
+      <!-- MISSION LOGS & ACTIVITY TABLE -->
+      <div class="scada-card">
+        <div class="scada-card-header"><span>LỊCH SỬ NHIỆM VỤ & HÀNH TRÌNH XE (MISSION LOGS)</span></div>
+        <div class="scada-card-body">
+          <div style="overflow-x: auto;">
+            <table class="scada-table" style="width: 100%;">
+              <thead>
+                <tr>
+                  <th>ID Log</th>
+                  <th>Mã Đơn Hàng</th>
+                  <th>Quãng Đường</th>
+                  <th>Điện Áp Pin (Bắt đầu ➔ Kết thúc)</th>
+                  <th>Trạng Thái</th>
+                  <th>Thời Gian</th>
+                </tr>
+              </thead>
+              <tbody id="missionLogsTableBody">
+                <!-- Populated dynamically by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: TẠO LỆNH XUẤT / NHẬP KHO -->
+  <div id="modalCreateOrder" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.75); z-index: 10001; align-items: center; justify-content: center;">
+    <div class="scada-card" style="width: 90%; max-width: 440px; border: 1px solid var(--accent-cyan); box-shadow: 0 8px 32px rgba(0,240,255,0.2);">
+      <div class="scada-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="color: var(--accent-cyan); font-weight: bold;">➕ TẠO LỆNH XUẤT / NHẬP KHO</span>
+        <button id="btnCloseModalOrder" class="scada-btn" style="padding: 2px 8px; font-size: 0.8rem;">✕</button>
+      </div>
+      <div class="scada-card-body" style="display: flex; flex-direction: column; gap: 12px; padding: 16px;">
+        <div>
+          <label style="font-size: 0.75rem; color: var(--text-dim); display: block; margin-bottom: 4px;">Loại Nhiệm Vụ:</label>
+          <select id="modalOrderType" class="scada-select" style="width: 100%;">
+            <option value="INBOUND">📥 NHẬP KHO (INBOUND)</option>
+            <option value="OUTBOUND">📤 XUẤT KHO (OUTBOUND)</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size: 0.75rem; color: var(--text-dim); display: block; margin-bottom: 4px;">Kệ Đích (Để trống để tự động tìm ô tối ưu):</label>
+          <select id="modalOrderRack" class="scada-select" style="width: 100%;">
+            <option value="">⚡ Tự Động Tìm Kệ Tối Ưu (Gần Nhất)</option>
+            <option value="A1">Kệ A1</option>
+            <option value="A2">Kệ A2</option>
+            <option value="B1">Kệ B1</option>
+            <option value="B2">Kệ B2</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size: 0.75rem; color: var(--text-dim); display: block; margin-bottom: 4px;">Mã Pallet / Kiện Hàng:</label>
+          <input type="text" id="modalOrderItemId" class="scada-input" placeholder="PALLET_101" style="width: 100%;">
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+          <button class="scada-btn" id="btnCancelModalOrder">Hủy</button>
+          <button class="scada-btn scada-btn-success" id="btnSubmitModalOrder">🚀 Xác Nhận Tạo Lệnh</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="scadaToast" style="display: none; position: fixed; top: 64px; right: 20px; z-index: 10000; padding: 10px 18px; border-radius: 6px; color: #fff; font-size: 0.82rem; font-weight: bold; box-shadow: 0 4px 16px rgba(0,0,0,0.5); transition: opacity 0.3s ease;"></div>
+
+  <!-- SCRIPTS -->
+  <script src="/static/js/canvas_map.js"></script>
+  <script src="/static/js/mecanum_dpad.js"></script>
+  <script src="/static/js/digital_twin_xyz.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

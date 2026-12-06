@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Luồng điều khiển và lập bản đồ ROS 2",
+    "output": "docs/architecture/agv-control-archify.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/HoAnTrieu/Ros2-agv.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "e8d69951a3a6549eb8c38fd9da46cbc51aa0dfc1"
+    }
+  },
+  "components": [
+    {
+      "id": "mobile_gate",
+      "type": "frontend",
+      "label": "Mobile control",
+      "sublabel": "PIN · lease · STOP",
+      "pos": [40, 110],
+      "size": [130, 74],
+      "sources": [
+        {
+          "path": "Tier3_RaspberryPi_Robot/robot/mobile_teleop/server.py",
+          "line": 219,
+          "end_line": 254,
+          "label": "PIN/session"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/robot/mobile_teleop/lease.py",
+          "line": 147,
+          "end_line": 179,
+          "label": "STOP/resume gate"
+        }
+      ]
+    },
+    {
+      "id": "mobile_bridge",
+      "type": "backend",
+      "label": "Mobile ROS bridge",
+      "sublabel": "/cmd_vel · /map · TF",
+      "pos": [280, 110],
+      "size": [170, 74],
+      "sources": [
+        {
+          "path": "Tier3_RaspberryPi_Robot/robot/mobile_teleop/ros_bridge.py",
+          "line": 247,
+          "end_line": 256,
+          "label": "ROS topics/TF"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/robot/mobile_teleop/ros_bridge.py",
+          "line": 283,
+          "end_line": 315,
+          "label": "gated publish"
+        }
+      ]
+    },
+    {
+      "id": "base_driver",
+      "type": "backend",
+      "label": "Mecanum base driver",
+      "sublabel": "kinematics · watchdog",
+      "pos": [560, 110],
+      "size": [180, 74],
+      "sources": [
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/mecanum_base/mecanum_base_node.py",
+          "line": 156,
+          "end_line": 163,
+          "label": "/cmd_vel input"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/mecanum_base/mecanum_base_node.py",
+          "line": 331,
+          "end_line": 347,
+          "label": "TELEM parser"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/mecanum_base/mecanum_base_node.py",
+          "line": 642,
+          "end_line": 643,
+          "label": "MOTORS UART"
+        }
+      ]
+    },
+    {
+      "id": "esp32_contract",
+      "type": "external",
+      "label": "ESP32 interface",
+      "sublabel": "encoder + BNO055 fields expected",
+      "pos": [850, 110],
+      "size": [180, 74],
+      "sources": [
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/mecanum_base/mecanum_base_node.py",
+          "line": 331,
+          "end_line": 347,
+          "label": "expected telemetry"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/mecanum_base/mecanum_base_node.py",
+          "line": 642,
+          "end_line": 643,
+          "label": "expected command"
+        }
+      ]
+    },
+    {
+      "id": "ekf",
+      "type": "backend",
+      "label": "robot_localization EKF",
+      "sublabel": "wheel odom + IMU",
+      "pos": [560, 310],
+      "size": [180, 74],
+      "sources": [
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/launch/agv_base.launch.py",
+          "line": 67,
+          "end_line": 77,
+          "label": "EKF launch"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/config/ekf.yaml",
+          "line": 22,
+          "end_line": 48,
+          "label": "sensor fusion"
+        }
+      ]
+    },
+    {
+      "id": "slam",
+      "type": "backend",
+      "label": "slam_toolbox",
+      "sublabel": "mapping · /map + TF",
+      "pos": [850, 310],
+      "size": [170, 74],
+      "sources": [
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/launch/agv_slam.launch.py",
+          "line": 29,
+          "end_line": 36,
+          "label": "SLAM node"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/robot/config/slam_toolbox.yaml",
+          "line": 11,
+          "end_line": 21,
+          "label": "frames/scan"
+        },
+        {
+          "path": "Tier3_RaspberryPi_Robot/robot/mobile_teleop/ros_bridge.py",
+          "line": 247,
+          "end_line": 256,
+          "label": "map consumer"
+        }
+      ]
+    },
+    {
+      "id": "lidar",
+      "type": "external",
+      "label": "RPLIDAR C1",
+      "sublabel": "/scan",
+      "pos": [1100, 445],
+      "size": [140, 66],
+      "sources": [
+        {
+          "path": "Tier3_RaspberryPi_Robot/ros2_ws/src/mecanum_base/launch/agv_slam.launch.py",
+          "line": 21,
+          "end_line": 27,
+          "label": "LiDAR launch"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "control-to-bridge",
+      "from": "mobile_gate",
+      "to": "mobile_bridge",
+      "label": "PIN + lease"
+    },
+    {
+      "id": "bridge-to-base",
+      "from": "mobile_bridge",
+      "to": "base_driver",
+      "label": "/cmd_vel"
+    },
+    {
+      "id": "base-to-esp32",
+      "from": "base_driver",
+      "to": "esp32_contract",
+      "label": "UART · MOTORS"
+    },
+    {
+      "id": "esp32-to-base",
+      "from": "esp32_contract",
+      "to": "base_driver",
+      "label": "UART · TELEM"
+    },
+    {
+      "id": "base-to-ekf",
+      "from": "base_driver",
+      "to": "ekf",
+      "label": "wheel odom + IMU"
+    },
+    {
+      "id": "ekf-to-slam",
+      "from": "ekf",
+      "to": "slam",
+      "label": "odometry + TF"
+    },
+    {
+      "id": "lidar-to-slam",
+      "from": "lidar",
+      "to": "slam",
+      "label": "/scan"
+    },
+    {
+      "id": "slam-to-mobile",
+      "from": "slam",
+      "to": "mobile_bridge",
+      "label": "/map + TF"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Hardware boundary",
+      "items": [
+        "The ESP32 node describes the serial interface expected by the committed Pi driver.",
+        "A matching Tier1 sketch is included in the release tree, but this diagram does not claim it was flashed or tested on hardware.",
+        "This view covers the committed ROS 2 control and mapping slice; release-side Nav2, UPS and SCADA notes remain in the companion README."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# EXAMPLE ONLY. Copy to /etc/udev/rules.d/99-agv-esp32.rules and edit.
+# Find the values for YOUR board (serial numbers are not committed):
+#   udevadm info -a -n /dev/ttyUSB0 | grep -E 'idVendor|idProduct|serial'
+# CP210x is a common ESP32 bridge. Change vendor/product/serial to match yours.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", ATTRS{serial}=="REPLACE_WITH_ESP32_SERIAL", SYMLINK+="esp32", MODE="0660", GROUP="dialout"

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Example Cyclone DDS configuration for same-LAN discovery. This file is
+  intentionally named *.example.xml so it can be published: the repository
+  .gitignore excludes the runtime name cyclonedds.xml.
+
+  Multicast is enabled so the robot and this workstation can find each other
+  without hard-coded peer addresses. WSL2's default NAT networking may block
+  multicast between the distro and the robot; if discovery fails, use the
+  manually configured peers in cyclonedds.peers.example.xml instead.
+
+  For routed/VPN links (for example Tailscale), copy
+  cyclonedds.peers.example.xml, fill in your own interface and peer
+  addresses, and point CYCLONEDDS_URI at the edited file.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <AllowMulticast>true</AllowMulticast>
+      <MaxMessageSize>1200B</MaxMessageSize>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>20</MaxAutoParticipantIndex>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

@@ -1,0 +1,227 @@
+<?xml version="1.0"?>
+<robot name="agv_robot">
+
+  <!-- ==================== MATERIALS ==================== -->
+  <material name="chassis_white">
+    <color rgba="0.92 0.93 0.95 0.92"/>
+  </material>
+
+  <material name="mount_black">
+    <color rgba="0.2 0.2 0.22 1.0"/>
+  </material>
+
+  <material name="lidar_dark">
+    <color rgba="0.15 0.15 0.18 1.0"/>
+  </material>
+
+  <material name="lidar_lens">
+    <color rgba="0.05 0.05 0.1 0.9"/>
+  </material>
+
+  <material name="camera_black">
+    <color rgba="0.1 0.1 0.1 1.0"/>
+  </material>
+
+  <material name="camera_lens_blue">
+    <color rgba="0.0 0.5 0.9 1.0"/>
+  </material>
+
+  <material name="imu_blue">
+    <color rgba="0.0 0.45 0.85 1.0"/>
+  </material>
+
+  <material name="wheel_dark">
+    <color rgba="0.18 0.18 0.20 1.0"/>
+  </material>
+
+  <!-- ==================== BASE LINKS ==================== -->
+  <!-- base_footprint (Ground plane projection, Z = 0) -->
+  <link name="base_footprint"/>
+
+  <!-- base_link: Center of AGV at wheel axle height (Z = 0.04m from ground) -->
+  <link name="base_link">
+    <!-- Visual: 3D Chassis Shell (Ground clearance 85mm, Height 70mm, Roof at 155mm) -->
+    <visual>
+      <origin xyz="0 0 -0.04" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mecanum_base/urdf/agv_chassis.stl"/>
+      </geometry>
+      <material name="chassis_white"/>
+    </visual>
+    <!-- LiDAR mount pillar (from roof at Z=0.155m up to LiDAR base) -->
+    <visual>
+      <origin xyz="0 0 0.14" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.015" length="0.055"/>
+      </geometry>
+      <material name="mount_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.08" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.28 0.23 0.07"/>
+      </geometry>
+    </collision>
+    <!-- Inertial: Total Mass = 2.5kg -->
+    <inertial>
+      <origin xyz="0 0 0.08" rpy="0 0 0"/>
+      <mass value="2.5"/>
+      <inertia ixx="0.0120" ixy="0.0" ixz="0.0" iyy="0.0174" iyz="0.0" izz="0.0274"/>
+    </inertial>
+  </link>
+
+  <joint name="base_footprint_to_base_link" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <!-- Wheel radius = 0.04m (D = 80mm) -->
+    <origin xyz="0 0 0.04" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ==================== SENSORS ==================== -->
+  <!-- RPLIDAR C1: Centered (x=0, y=0), scanning plane at 7cm above roof -> Z_total = 0.225m from ground (Z = 0.185m from base_link) -->
+  <!-- QUAN TRỌNG: Mắt quét quang học 0 rad của LiDAR C1 thực tế hướng về phía sau xe (đuôi xe), góc 180 deg (pi) hướng về phía trước xe (camera). -->
+  <!-- Vì vậy rpy="0 0 3.1415926" để bù đúng 180 độ, đưa tia quét hướng ra phòng trùng khớp 100% với trục tiến +X của robot và camera! -->
+  <link name="laser">
+    <visual>
+      <origin xyz="0 0 -0.015" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.028" length="0.035"/>
+      </geometry>
+      <material name="lidar_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.003" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.026" length="0.010"/>
+      </geometry>
+      <material name="lidar_lens"/>
+    </visual>
+  </link>
+
+  <joint name="base_to_laser" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser"/>
+    <origin xyz="0.0 0.0 0.185" rpy="0 0 3.1415926"/>
+  </joint>
+
+  <!-- IMU Sensor: Centered inside robot, on lower floor plate (z = 0.05m from base_link) -->
+  <link name="imu_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.025 0.02 0.005"/>
+      </geometry>
+      <material name="imu_blue"/>
+    </visual>
+  </link>
+
+  <joint name="base_to_imu" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.05" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Camera PS3 Eye: Mounted at front of the car (x = +0.14m, z = 0.08m from base_link), facing forward (+X, Yaw = 0 deg) -->
+  <link name="camera_link">
+    <!-- Camera Body -->
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.025 0.06 0.03"/>
+      </geometry>
+      <material name="camera_black"/>
+    </visual>
+    <!-- Camera Lens pointing forward (+X) -->
+    <visual>
+      <origin xyz="0.015 0 0" rpy="0 1.5707963 0"/>
+      <geometry>
+        <cylinder radius="0.010" length="0.012"/>
+      </geometry>
+      <material name="camera_lens_blue"/>
+    </visual>
+  </link>
+
+  <joint name="base_to_camera" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.14 0.0 0.08" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Camera Optical Frame (REP-103) -->
+  <link name="camera_optical_link"/>
+  <joint name="camera_to_optical" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_link"/>
+    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963"/>
+  </joint>
+
+  <!-- ==================== 4 MECANUM WHEELS (D = 80mm) ==================== -->
+  <!-- Wheelbase: 180mm (front to rear: +/- 90mm = 0.09m) -->
+  <!-- Track width: 160mm (left to right: +/- 80mm = 0.08m) -->
+  <!-- Wheel Radius: 40mm (0.04m), Width: 36mm (0.036m) -->
+
+  <!-- Front Left Wheel -->
+  <link name="wheel_front_left">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.04" length="0.036"/>
+      </geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="joint_wheel_front_left" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_front_left"/>
+    <origin xyz="0.09 0.08 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Front Right Wheel -->
+  <link name="wheel_front_right">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.04" length="0.036"/>
+      </geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="joint_wheel_front_right" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_front_right"/>
+    <origin xyz="0.09 -0.08 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Rear Left Wheel -->
+  <link name="wheel_rear_left">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.04" length="0.036"/>
+      </geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="joint_wheel_rear_left" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_rear_left"/>
+    <origin xyz="-0.09 0.08 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Rear Right Wheel -->
+  <link name="wheel_rear_right">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.04" length="0.036"/>
+      </geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="joint_wheel_rear_right" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_rear_right"/>
+    <origin xyz="-0.09 -0.08 0.0" rpy="0 0 0"/>
+  </joint>
+
+</robot>

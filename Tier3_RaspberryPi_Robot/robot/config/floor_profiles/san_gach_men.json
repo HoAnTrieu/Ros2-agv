@@ -1,0 +1,27 @@
+{
+  "floor_profile_name": "san_gach_men",
+  "timestamp": "2026-11-01T09:00:00.000000",
+  "status": "CALIBRATED_VERIFIED",
+  "mechanical_invariants": {
+    "half_wheelbase_lx": 0.08,
+    "half_track_ly": 0.095,
+    "wheel_radius": 0.0394,
+    "counts_per_meter": 5173.75,
+    "cpr": 1320.0
+  },
+  "calibrated_parameters": {
+    "linear_correction_factor": 1.008,
+    "strafe_correction_factor": 1.200,
+    "angular_correction_factor": 1.318,
+    "deadband_trans": 12.0,
+    "deadband_strafe": 28.0,
+    "deadband_rot": 24.0
+  },
+  "performance_on_floor": {
+    "measured_speed_m_s": 0.178,
+    "wheel_rpm": 43.1,
+    "linear_error_pct": 0.8,
+    "strafe_slip_pct": 16.7,
+    "rotation_accuracy_deg": 0.5
+  }
+}

@@ -26,7 +26,7 @@ def require_tools():
         if not shutil.which(tool):
             raise RuntimeError('Thieu chuong trinh: ' + tool)
     if os.geteuid() == 0:
-        raise RuntimeError('Chay bang user nhomloc, khong dung sudo.')
+        raise RuntimeError('Chay bang user thuong, khong dung sudo/root.')
 
 
 def tmux(*args, check=True):
@@ -188,7 +188,7 @@ def run(directory):
             raise RuntimeError('SLAM chua ready sau 75s. Robot van STOP; xem log/status.')
     finally:
         request(client, 'stop', {})
-    print('SAN SANG - STOP. http://192.168.1.52:8001/')
+    print('SAN SANG - STOP. http://<PI-LAN-IP>:8001/')
     print('PIN: cat ~/.config/agv-mobile/pin')
     print('Tren dien thoai: dang nhap, Chiem quyen, kiem tra neutral, tu bam MO KHOA.')
     print('Map da luu duoc giu nguyen. Phien SLAM chua luu truoc restart khong duoc giu.')

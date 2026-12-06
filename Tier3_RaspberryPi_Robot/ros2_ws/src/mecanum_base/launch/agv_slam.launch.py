@@ -8,7 +8,9 @@ from ament_index_python.packages import get_package_share_directory
 def generate_launch_description():
     pkg_mecanum = get_package_share_directory('mecanum_base')
     pkg_sllidar = get_package_share_directory('sllidar_ros2')
-    slam_config = '/home/nhomloc/robot/config/slam_toolbox.yaml'
+    robot_dir = os.environ.get('AGV_ROBOT_DIR', os.path.expanduser('~/robot'))
+    config_dir = os.environ.get('AGV_ROBOT_CONFIG_DIR', os.path.join(robot_dir, 'config'))
+    slam_config = os.path.join(config_dir, 'slam_toolbox.yaml')
 
     return LaunchDescription([
         # 1. Base Stack (URDF + Mecanum Driver + EKF)
@@ -23,7 +25,7 @@ def generate_launch_description():
             PythonLaunchDescriptionSource(
                 os.path.join(pkg_sllidar, 'launch', 'sllidar_c1_launch.py')
             ),
-            launch_arguments={'serial_port': '/dev/rplidar'}.items()
+            launch_arguments={'serial_port': os.environ.get('AGV_LIDAR_DEV', '/dev/rplidar')}.items()
         ),
 
         # 3. SLAM Toolbox (Async Online Mapping)

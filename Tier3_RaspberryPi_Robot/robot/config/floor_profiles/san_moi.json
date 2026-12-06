@@ -1,0 +1,27 @@
+{
+  "floor_profile_name": "san_moi",
+  "timestamp": "2026-11-02T10:00:00.000000",
+  "status": "MANUAL_TUNED_VERIFIED",
+  "mechanical_invariants": {
+    "half_wheelbase_lx": 0.08,
+    "half_track_ly": 0.095,
+    "wheel_radius": 0.0394,
+    "counts_per_meter": 5173.75,
+    "cpr": 1320.0
+  },
+  "calibrated_parameters": {
+    "linear_correction_factor": 1.022,
+    "strafe_correction_factor": 1.180,
+    "angular_correction_factor": 1.150,
+    "deadband_trans": 14.0,
+    "deadband_strafe": 28.0,
+    "deadband_rot": 26.0
+  },
+  "performance_on_floor": {
+    "measured_speed_m_s": 0.150,
+    "wheel_rpm": 36.4,
+    "linear_error_pct": 2.2,
+    "strafe_slip_pct": 15.0,
+    "rotation_accuracy_deg": 1.0
+  }
+}

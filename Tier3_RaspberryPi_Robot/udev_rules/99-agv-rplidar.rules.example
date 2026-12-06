@@ -1,0 +1,5 @@
+# EXAMPLE ONLY. Copy to /etc/udev/rules.d/99-agv-rplidar.rules and edit.
+# Find the values for YOUR lidar (serial numbers are not committed):
+#   udevadm info -a -n /dev/ttyUSB1 | grep -E 'idVendor|idProduct|serial'
+# Change vendor/product/serial to match your adapter.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", ATTRS{serial}=="REPLACE_WITH_RPLIDAR_SERIAL", SYMLINK+="rplidar", MODE="0660", GROUP="dialout"
